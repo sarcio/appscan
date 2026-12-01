@@ -1,12 +1,11 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.2)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.3)
 
 war 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어서, 다른 WAS로 옮길 때 확인할 항목을 PDF와 로그로 정리해 주는 도구입니다. WebLogic 같은 상용 WAS에서 Apache Tomcat으로 옮기기 전에 옮길 수 있는지, 어디를 고쳐야 하는지 파악하는 용도입니다. web.xml, weblogic.xml, JSP, 클래스, jar, 프로퍼티 파일을 읽고, 줄 단위 문자열 검사로 찾기 때문에 빠르지만 오탐과 미탐이 있을 수 있습니다.
 
 ## 요구사항
-- Java 7 이상 (Java 8에서 확인)
-- JDK 9 이상은 `--skip:classdecompile`을 줘야 합니다. 아래 "알려진 제한"을 보세요.
+- Java 7 이상 (Java 8과 Java 17에서 확인)
 
 ## 실행
 ```
@@ -25,7 +24,7 @@ java -jar appscan.jar -f <war 파일 또는 디렉터리> [옵션]
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다.
 
-종료 코드: 정상 종료는 0, 입력 파일이 없거나 war로 읽을 수 없으면 1, 옵션 오류(`-f` 누락, 값 없음, `-v`가 0~3이 아님)는 2입니다.
+종료 코드: 정상 종료는 0, 입력 파일이 없거나 war로 읽을 수 없으면 1, 옵션 오류(`-f` 누락, 값 없음, `-v`가 0~3이 아님)는 2, 보고서는 만들었지만 분석에 실패한 부분이 있으면 3입니다.
 
 ```
 java -jar appscan.jar -f /u01/apps/shop.war
@@ -45,12 +44,19 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 | `issue.log` | 이슈 목록 (종류, 내용, 파일, 조치 안내) |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 
+### 분석 상태
+요약 표 마지막 줄의 `Analysis`가 `Complete`가 아니면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 첫 장에도 같은 내용이 들어갑니다.
+
+- web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
+- 클래스 파일을 디컴파일하지 못하면 그 개수를 표시합니다. 그 클래스의 import와 IP는 집계에서 빠집니다.
+- web.xml이 없는 경우(Servlet 3.0 이상에서는 정상일 수 있음)와 `--skip:classdecompile`로 디컴파일을 건너뛴 경우는 실패가 아니라 `[Note]`로 표시합니다.
+
 ## 분석 항목
 
 - **파일 구성**: 확장자별 파일 수, JSP와 클래스 수, 심볼릭 링크 수
 - **서버 종류**: `WEB-INF/weblogic.xml`이 있으면 WebLogic, 없으면 `Unknown`
 - **web.xml**: Servlet 스펙 버전, 그리고 context-param, listener, taglib, servlet, servlet-mapping, filter, filter-mapping, ejb-local-ref, mime-mapping, persistence-context-ref, resource-env-ref, resource-ref의 개수와 내용
-- **weblogic.xml**: session-descriptor, servlet-descriptor, jsp-descriptor, charset-params, context-root. 세션 저장소(`PersistentStoreType`)가 `replicated_if_clustered`면 클러스터 세션 복제를 쓰는 것으로 봅니다.
+- **weblogic.xml**: session-descriptor, servlet-descriptor, jsp-descriptor, charset-params, context-root. 세션 저장소(`PersistentStoreType` 또는 `persistent-store-type`)가 `replicated_if_clustered`면 클러스터 세션 복제를 쓰는 것으로 봅니다. `<wls:context-root>`처럼 네임스페이스 접두사가 붙은 요소도 읽습니다.
 - **JSP**: `<%@ page %>`의 `import`, `contentType`, `pageEncoding` 값, 하드코딩된 IP
 - **클래스**: procyon으로 디컴파일한 뒤 import한 클래스와 IP를 JSP와 같은 방식으로 찾고, 이슈 규칙을 적용
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
@@ -83,7 +89,7 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF, WebSocket, JCE별로 개수를 세고, 폐기된 Oracle JDBC 패키지도 표시합니다.
 
 ### Tomcat 배포 가능 여부
-보고서는 권장 서버를 "Apache Tomcat" 또는 "Java EE Compliant" 중 하나로 정합니다.
+보고서는 권장 서버를 "Apache Tomcat" 또는 "Java EE Compliant" 중 하나로 정합니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다.
 
 1. WebLogic이고 세션 저장소가 `replicated_if_clustered`면 Tomcat 불가(세션 클러스터 필요)
 2. web.xml에 `ejb-local-ref`가 있거나, `javax.ejb`, JMS, JPA, JTA, JWS, JAX-RS를 import하는 코드가 하나라도 있으면 Tomcat 불가
@@ -92,10 +98,9 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
 
 ## 알려진 제한
-- JDK 9 이상에서는 클래스 파일 디컴파일이 실패합니다. procyon 0.5.30이 JDK 9에서 없어진 `sun.misc.URLClassPath`를 쓰기 때문입니다. 클래스 파일이 있는 애플리케이션은 Java 8로 실행하거나 `--skip:classdecompile`을 주세요. 후자는 클래스 쪽 import와 IP 검사를 하지 못합니다.
 - 서버 종류는 WebLogic 여부만 구분합니다.
-- web.xml이나 weblogic.xml이 올바른 XML이 아니면 오류를 출력하고 그 파일 분석을 건너뛴 채 나머지를 계속 분석합니다. 이때 보고서의 해당 항목은 "없음"과 구분되지 않습니다.
-- 작은 테스트용 war(web.xml, JSP, 클래스, jar, 프로퍼티)로 Java 8 전체 실행과 PDF 생성을 확인했습니다. Java 17은 디렉터리 분석과 `--skip:classdecompile` 사용 시만 확인했습니다. 실제 WebLogic 애플리케이션은 확인하지 않았습니다.
+- `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록과 MANIFEST만 봅니다.
+- 확인은 직접 만든 테스트 입력과 GitHub에 공개된 WebLogic 예제 앱(oracle/weblogic-kubernetes-operator, oracle/docker-images, jeffreyawest/WInS_Demos, atricore/josso1의 예제)으로 했습니다. 실제 운영 중인 애플리케이션으로는 확인하지 않았습니다.
 
 ## 받기
 `appscan.jar` 하나만 받으면 됩니다. 필요한 라이브러리와 한글 폰트가 모두 안에 들어 있습니다. 버전별 파일은 같은 이름의 태그에서 받을 수 있습니다.

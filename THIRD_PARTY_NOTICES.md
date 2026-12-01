@@ -7,7 +7,7 @@ appscan은 Apache License 2.0(`LICENSE`)으로 배포됩니다. 아래 구성 �
 | Apache PDFBox | 2.0.31 | PDF 보고서 생성 | Apache 2.0 | `lib/pdfbox-2.0.31.jar` |
 | Apache FontBox | 2.0.31 | 폰트 읽기 (PDFBox 의존) | Apache 2.0 | `lib/fontbox-2.0.31.jar` |
 | Apache Commons Logging | 1.2 | 로깅 (PDFBox 의존) | Apache 2.0 | `lib/commons-logging-1.2.jar` |
-| Procyon | 0.5.30 | 클래스 파일 디컴파일 | Apache 2.0 | `lib/procyon-decompiler-0.5.30.jar` |
+| Procyon | 0.6.0 | 클래스 파일 디컴파일 | Apache 2.0 | `lib/procyon-core-0.6.0.jar`, `lib/procyon-compilertools-0.6.0.jar` |
 | SLF4J | 1.7.25 | 로깅 (Procyon 의존) | MIT | `lib/slf4j-api-1.7.25.jar`, `lib/slf4j-nop-1.7.25.jar` |
 | Noto Sans KR | Regular, 부분 추출본 | PDF에 임베딩하는 한글 폰트 | SIL OFL 1.1 | `src/main/java/io/sarc/appscan/result/NotoSansKR-Regular.ttf` |
 

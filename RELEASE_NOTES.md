@@ -1,8 +1,33 @@
 # 릴리스 노트
 
-버전 번호는 버그 수정이면 끝자리, 기능이나 동작이 바뀌면 가운데 자리를 올립니다.
+버전은 0.6.x로 관리하며, 새로 낼 때마다 끝자리를 올립니다.
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
+
+## v0.6.3 (2026-12-01)
+
+분석하지 못한 부분을 "문제 없음"과 구분하고, JDK 9 이상에서도 클래스 디컴파일이 되게 한 버전입니다. 공개된 WebLogic 예제 앱으로 확인하다 나온 분석 오류도 고쳤습니다. 이 때문에 같은 입력이라도 이전 버전과 결과가 다를 수 있습니다.
+
+### Added
+- 요약 표에 `Analysis` 줄을 추가했습니다. 분석에 실패한 부분이 있으면 `Incomplete (n)`과 이유가 콘솔, `summary.log`, PDF 첫 장에 나오고 종료 코드 3으로 끝납니다.
+- web.xml이나 weblogic.xml이 올바른 XML이 아니면 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다. 이전에는 오류만 출력하고 해당 설정이 없는 것처럼 판정했습니다.
+- 디컴파일하지 못한 클래스 수를 표시합니다. web.xml이 없는 경우와 `--skip:classdecompile`을 쓴 경우는 `[Note]`로 표시합니다.
+
+### Fixed
+- JDK 9 이상에서 클래스 디컴파일이 `NoClassDefFoundError: sun/misc/URLClassPath`로 실패하던 문제. procyon을 0.6.0으로 올렸고, 디렉터리와 war 모두 Java 8과 Java 17의 결과가 같습니다.
+- JSP 이슈 규칙(JNDI, JDBC 접속 문자열, 하드코딩된 경로 등)이 첫 `<%@ page %>` 지시자 아래 줄에는 적용되지 않던 문제. 지시자를 만난 뒤 플래그가 되돌려지지 않아 대부분의 JSP 본문이 검사되지 않았습니다. 이제 지시자 줄만 건너뜁니다.
+- weblogic.xml이 `wls:` 같은 네임스페이스 접두사를 쓰면 요소를 읽지 못하던 문제. context-root가 `(X) N/A`로 나오고, 접두사가 붙은 `replicated_if_clustered`도 놓쳐 세션 복제를 없다고 판정할 수 있었습니다.
+- 디렉터리 분석에서 XML 오류 위치가 줄바꿈 없이 계산되어 실제 줄, 열과 다르던 문제.
+- XML 파서가 오류마다 자체 `[Fatal Error]` 줄과 문서 전체를 출력하던 것을 오류 위치와 이유 한 줄로 줄였습니다.
+
+### Changed
+- 콘솔 요약, `summary.log`, PDF 표가 같은 요약 데이터 하나에서 만들어지도록 정리했습니다. 출력 내용은 그대로입니다.
+- Procyon 0.5.30(`procyon-decompiler`)을 0.6.0(`procyon-core`, `procyon-compilertools`)으로 바꿨습니다. 둘 다 Apache 2.0이고 Java 7 클래스 파일이라 최소 Java 버전은 그대로 7입니다.
+
+### Tested
+- GitHub에 공개된 WebLogic 예제 앱 6개(세션 복제 설정, `wls:` 접두사, JMS와 JNDI를 쓰는 JSP, web.xml 없음, XML 선언 앞에 주석이 있는 weblogic.xml 포함)를 디렉터리와 war로 분석해 두 결과가 같은지, 실제 파일 내용과 맞는지 확인했습니다. 예를 들어 JNDI lookup 8줄이 있는 JSP에서 8건을 찾습니다.
+- 요약 정리 전후로 테스트 입력 23개의 콘솔, 오류 출력, 종료 코드, 모든 로그, PDF 텍스트가 경과 시간 표기를 빼고 같습니다.
+- v0.6.2의 검토 항목 재현 테스트를 다시 통과했습니다.
 
 ## v0.6.2 (2026-12-01)
 
