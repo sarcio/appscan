@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.3)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.4)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -64,6 +64,7 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 | 1 | 입력 파일 없음, WAR 파일 읽기 실패 |
 | 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
+| 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
 ## 결과
 
@@ -71,21 +72,23 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 
 | 파일 | 내용 |
 |---|---|
-| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩) |
+| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 첫 장에 판정과 분석 상태, 이어서 번호 붙은 절과 이슈 상세 표(유형, 파일과 줄, 근거, 조치. 최대 300건) |
 | `summary.log` | 요약 표 (텍스트) |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 내용 |
 | `jsp.log`, `class.log` | JSP와 클래스에서 읽은 지시자, import, IP |
-| `issue.log` | 이슈 목록 (종류, 내용, 파일, 조치 안내) |
+| `issue.log` | 이슈 전체 목록 (종류, 근거, 파일과 줄 번호, 조치 안내) |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 
 ### 분석 상태
 
-요약 표 마지막 줄의 `Analysis`가 `Complete`가 아니면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 첫 장에도 같은 내용이 들어갑니다.
+요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 첫 장에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
 
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
 - 클래스 파일을 디컴파일하지 못하면 그 개수를 표시합니다. 그 클래스의 import와 IP는 집계에서 빠집니다.
-- web.xml이 없는 경우(Servlet 3.0 이상에서는 정상일 수 있음)와 `--skip:classdecompile`로 디컴파일을 건너뛴 경우는 실패가 아니라 `[Note]`로 표시합니다.
+- web.xml이 없는 경우(Servlet 3.0 이상에서는 정상일 수 있음)와 `--skip:classdecompile`로 디컴파일을 건너뛴 경우는 실패가 아니라 `[Note]`로 표시합니다. 건너뛴 경우 `Analysis`는 `Partial`입니다.
+- 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면, 보고서 문장은 "없다" 대신 "분석한 범위에서 발견되지 않았다"고 쓰고 빠진 클래스 수를 함께 적습니다.
+- 하드코딩된 IP는 IP가 나온 파일 수(프로퍼티, JSP, 클래스별), 서로 다른 IP 수, 전체 출현 횟수를 따로 셉니다. 한 줄에 IP가 여러 개 있으면 모두 셉니다.
 
 ### 분석 항목
 
@@ -100,7 +103,7 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 
 #### 이슈 규칙
 
-JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고, 걸리면 `issue.log`에 남깁니다.
+JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고, 걸리면 파일과 줄 번호와 함께 `issue.log`에 남깁니다. 규칙은 서로 따로 검사하므로 한 줄이 여러 이슈에 걸릴 수 있습니다(예: JDBC 접속 문자열과 JNDI lookup이 같은 줄에 있는 경우). 클래스의 줄 번호는 디컴파일한 소스 기준입니다.
 
 | 이슈 | 찾는 문자열 |
 |---|---|
@@ -108,8 +111,8 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 | JDBC 접속 문자열 (Oracle, SQL Server, DB2, MySQL, HSQLDB) | `jdbc:oracle:thin:@`, `jdbc:sqlserver://`, `jdbc:db2://`, `jdbc:mysql://`, `jdbc:hsqldb:hsql://` |
 | JNDI | `.lookup(`, `.bind(`, `.rebind(`, `com.ibm.websphere.naming.` |
 | JNI | `System.loadLibrary(`, `System.load(` |
-| 외부 프로토콜 (http, https, ldap, 기타) | `://` (XML 네임스페이스, 스키마 주소, `www.` 주소 같은 흔한 경우는 제외) |
-| 하드코딩된 파일 경로 | `"C:`, `"D:`로 시작하거나, `"/`로 시작하고 `/`가 둘 이상인 문자열 |
+| 외부 프로토콜 (http, https, ldap, 기타) | `://` (XML 네임스페이스, 스키마 주소, `www.` 주소 같은 흔한 경우와 JDBC 접속 문자열이 걸린 줄은 제외) |
+| 하드코딩된 파일 경로 | `"C:\`나 `"D:/` 같은 드라이브 경로, `/home`, `/usr`, `/var`, `/opt`, `/tmp`, `/data`, `/etc`, `/mnt`, `/export`, `/app`, `/apps`, `/nas`, `/log`, `/logs`, `/backup`, `/u01` 같은 서버 디렉터리로 시작하는 문자열. 그리고 `.`과 `:`이 없는 줄에서 `"/`로 시작하고 `/`가 둘 이상인 문자열 |
 | EJB 문자열 (클래스만) | `EJB`가 들어간 줄 |
 | WebLogic 전용 어노테이션 (클래스만) | `@WLServlet`, `@WLFilter`, `@WLInitParam` (각각 `@WebServlet`, `@WebFilter`, `@WebInitParam`으로 변경하도록 안내) |
 
@@ -127,7 +130,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 #### Tomcat 배포 가능 여부
 
-보고서는 권장 서버를 "Apache Tomcat" 또는 "Java EE Compliant" 중 하나로 정합니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다.
+보고서는 권장 서버를 "Apache Tomcat" 또는 "Java EE Compliant" 중 하나로 정합니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다. Tomcat으로 판정될 상황인데 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면 "Review Needed"로 둡니다. Tomcat 판정은 Java EE 사용 흔적이 없다는 데 근거하므로, 클래스가 빠지면 그 근거가 성립하지 않기 때문입니다.
 
 1. WebLogic이고 세션 저장소가 `replicated_if_clustered`면 Tomcat 불가(세션 클러스터 필요)
 2. web.xml에 `ejb-local-ref`가 있거나, `javax.ejb`, JMS, JPA, JTA, JWS, JAX-RS를 import하는 코드가 하나라도 있으면 Tomcat 불가
