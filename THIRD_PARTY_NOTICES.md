@@ -2,7 +2,7 @@
 
 appscan은 Apache License 2.0(`LICENSE`)으로 배포됩니다. 아래 구성 요소는 각자의 라이선스를 따르며, 모두 상업적 사용과 재배포가 가능한 라이선스입니다.
 
-| 구성 요소 | 버전 | 용도 | 라이선스 | 위치 |
+| 구성 요소 | 버전 | 용도 | 라이선스 | 소스 저장소 위치 (모두 `appscan.jar`에 합쳐져 있음) |
 |---|---|---|---|---|
 | Apache PDFBox | 2.0.31 | PDF 보고서 생성 | Apache 2.0 | `lib/pdfbox-2.0.31.jar` |
 | Apache FontBox | 2.0.31 | 폰트 읽기 (PDFBox 의존) | Apache 2.0 | `lib/fontbox-2.0.31.jar` |

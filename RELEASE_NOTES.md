@@ -4,6 +4,17 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.1 (2026-12-01)
+
+`appscan.jar` 하나만으로 실행되도록 라이브러리를 한 jar에 합친 버전입니다. 기능은 v0.6.0과 같습니다.
+
+### Changed
+- 빌드 결과가 `appscan.jar` 하나입니다. PDFBox, FontBox, Commons Logging, Procyon, SLF4J와 한글 폰트가 jar 안에 들어 있어 `lib/` 폴더가 필요 없습니다. 크기는 약 8MB입니다.
+- 라이선스 문서(`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `licenses/`)를 jar 안의 `META-INF`에도 넣었습니다.
+
+### Tested
+- 이 jar 하나만 빈 폴더에 두고 확인했습니다. Java 8에서 클래스 디컴파일을 포함한 war 분석과 7페이지 PDF 생성이 됩니다. Java 17에서는 `--skip:classdecompile`을 줄 때 정상 동작합니다.
+
 ## v0.6.0 (2026-12-01)
 
 PDF 라이브러리를 iText 7(AGPL)에서 Apache PDFBox(Apache 2.0)로 바꿔 라이선스 제한 없이 배포할 수 있게 한 버전입니다. 분석 기능과 로그 출력은 그대로입니다.
