@@ -2,7 +2,16 @@
 
 Java 웹 애플리케이션 이식성 분석기 (v0.6.3)
 
-war 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어서, 다른 WAS로 옮길 때 확인할 항목을 PDF와 로그로 정리해 주는 도구입니다. WebLogic 같은 상용 WAS에서 Apache Tomcat으로 옮기기 전에 옮길 수 있는지, 어디를 고쳐야 하는지 파악하는 용도입니다. web.xml, weblogic.xml, JSP, 클래스, jar, 프로퍼티 파일을 읽고, 줄 단위 문자열 검사로 찾기 때문에 빠르지만 오탐과 미탐이 있을 수 있습니다.
+war 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어서, 다른 WAS로 옮길 때 확인할 항목을 PDF와 로그로 정리해 주는 도구입니다. WebLogic 같은 상용 WAS에서 Apache Tomcat으로 옮기기 전에 옮길 수 있는지, 어디를 고쳐야 하는지 파악하는 용도입니다. web.xml, weblogic.xml, JSP, 클래스, jar, 프로퍼티 파일을 읽습니다.
+
+## 특징
+- jar 파일 하나로 실행됩니다. 설치나 빌드가 필요 없고, 필요한 라이브러리와 한글 폰트가 jar 안에 들어 있습니다.
+- 소스 코드 없이 배포된 war나 운영 서버의 배포 디렉터리만으로 분석합니다. 클래스 파일은 디컴파일해서 봅니다.
+- 한글 PDF 보고서를 만듭니다. 폰트가 PDF에 들어 있어 어느 PC에서나 같게 보입니다.
+- Java 7 이상이면 실행되므로 오래된 운영 서버에서도 쓸 수 있습니다.
+- WAS를 옮길 때 실제로 걸리는 항목을 봅니다: EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic 전용 기능.
+- 테스트한 예제 앱은 앱 하나에 수 초 안에 끝났습니다.
+- Apache License 2.0이라 상업적 용도로도 쓸 수 있습니다.
 
 ## 요구사항
 - Java 7 이상 (Java 8과 Java 17에서 확인)
@@ -98,6 +107,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
 
 ## 알려진 제한
+- 코드를 파싱하지 않고 줄 단위 문자열로 찾기 때문에 오탐과 미탐이 있을 수 있습니다. 이슈 목록은 확인할 곳 목록으로 쓰세요.
 - 서버 종류는 WebLogic 여부만 구분합니다.
 - `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록과 MANIFEST만 봅니다.
 - 확인은 직접 만든 테스트 입력과 GitHub에 공개된 WebLogic 예제 앱(oracle/weblogic-kubernetes-operator, oracle/docker-images, jeffreyawest/WInS_Demos, atricore/josso1의 예제)으로 했습니다. 실제 운영 중인 애플리케이션으로는 확인하지 않았습니다.
