@@ -2,29 +2,52 @@
 
 Java 웹 애플리케이션 이식성 분석기 (v0.6.3)
 
-war 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어서, 다른 WAS로 옮길 때 확인할 항목을 PDF와 로그로 정리해 주는 도구입니다. WebLogic 같은 상용 WAS에서 Apache Tomcat으로 옮기기 전에 옮길 수 있는지, 어디를 고쳐야 하는지 파악하는 용도입니다. web.xml, weblogic.xml, JSP, 클래스, jar, 프로퍼티 파일을 읽습니다.
+WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
-## 특징
-- jar 파일 하나로 실행됩니다. 설치나 빌드가 필요 없고, 필요한 라이브러리와 한글 폰트가 jar 안에 들어 있습니다.
-- 소스 코드 없이 배포된 war나 운영 서버의 배포 디렉터리만으로 분석합니다. 클래스 파일은 디컴파일해서 봅니다.
-- 한글 PDF 보고서를 만듭니다. 폰트가 PDF에 들어 있어 어느 PC에서나 같게 보입니다.
-- Java 7 이상이면 실행되므로 오래된 운영 서버에서도 쓸 수 있습니다.
-- WAS를 옮길 때 실제로 걸리는 항목을 봅니다: EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic 전용 기능.
-- 테스트한 예제 앱은 앱 하나에 수 초 안에 끝났습니다.
-- Apache License 2.0이라 상업적 용도로도 쓸 수 있습니다.
+이 저장소는 배포 파일(`appscan.jar`)과 사용 문서를 제공합니다.
+
+## 목차
+
+- [주요 기능](#주요-기능)
+- [요구사항](#요구사항)
+- [사용법](#사용법)
+- [실행 옵션](#실행-옵션)
+- [결과](#결과)
+- [제한 사항](#제한-사항)
+- [변경 이력](#변경-이력)
+- [관련 문서](#관련-문서)
+
+## 주요 기능
+
+- WAR 파일이나 배포 디렉터리를 읽어 WAS 이관 시 확인할 항목을 정리합니다.
+- 클래스 파일을 디컴파일해 소스 코드 없이 분석할 수 있습니다.
+- EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic 전용 기능을 찾습니다.
+- 한글 폰트를 포함한 PDF 보고서와 텍스트 로그를 생성합니다.
+- 필요한 라이브러리와 한글 폰트를 포함한 단일 JAR 파일로 실행합니다.
 
 ## 요구사항
+
 - Java 7 이상 (Java 8과 Java 17에서 확인)
 
-## 실행
+## 사용법
+
+```sh
+java -jar appscan.jar -f <WAR 파일 또는 디렉터리> [옵션]
+
 ```
-java -jar appscan.jar -f <war 파일 또는 디렉터리> [옵션]
+
+```sh
+java -jar appscan.jar -f /u01/apps/shop.war
+java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
+
 ```
+
+## 실행 옵션
 
 | 옵션 | 설명 |
 |---|---|
 | `-h`, `--help` | 도움말 (옵션 없이 실행해도 나옵니다) |
-| `-f`, `--filename` | 분석할 war 파일이나 디렉터리 |
+| `-f`, `--filename` | 분석할 WAR 파일이나 디렉터리 |
 | `-v`, `--verbose` | 출력 상세도 (0 ~ 3) |
 | `-d`, `--debug` | 디버그 출력 |
 | `--skip:classdecompile` | 클래스 파일 디컴파일 생략 |
@@ -33,14 +56,17 @@ java -jar appscan.jar -f <war 파일 또는 디렉터리> [옵션]
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다.
 
-종료 코드: 정상 종료는 0, 입력 파일이 없거나 war로 읽을 수 없으면 1, 옵션 오류(`-f` 누락, 값 없음, `-v`가 0~3이 아님)는 2, 보고서는 만들었지만 분석에 실패한 부분이 있으면 3입니다.
+### 종료 코드
 
-```
-java -jar appscan.jar -f /u01/apps/shop.war
-java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
-```
+| 코드 | 의미 |
+|---|---|
+| 0 | 정상 종료 |
+| 1 | 입력 파일 없음, WAR 파일 읽기 실패 |
+| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류) |
+| 3 | 보고서 생성 완료, 일부 분석 실패 |
 
 ## 결과
+
 실행한 위치의 `data/<밀리초 시각>_<이름>/` 폴더에 만들어집니다.
 
 | 파일 | 내용 |
@@ -54,13 +80,14 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 
 ### 분석 상태
+
 요약 표 마지막 줄의 `Analysis`가 `Complete`가 아니면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 첫 장에도 같은 내용이 들어갑니다.
 
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
 - 클래스 파일을 디컴파일하지 못하면 그 개수를 표시합니다. 그 클래스의 import와 IP는 집계에서 빠집니다.
 - web.xml이 없는 경우(Servlet 3.0 이상에서는 정상일 수 있음)와 `--skip:classdecompile`로 디컴파일을 건너뛴 경우는 실패가 아니라 `[Note]`로 표시합니다.
 
-## 분석 항목
+### 분석 항목
 
 - **파일 구성**: 확장자별 파일 수, JSP와 클래스 수, 심볼릭 링크 수
 - **서버 종류**: `WEB-INF/weblogic.xml`이 있으면 WebLogic, 없으면 `Unknown`
@@ -71,7 +98,8 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
 - **프로퍼티와 XML 설정**: 애플리케이션 안의 모든 `.properties`, `.xml` 파일에서 IP와 이슈 규칙을 찾습니다.
 
-### 이슈 규칙
+#### 이슈 규칙
+
 JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고, 걸리면 `issue.log`에 남깁니다.
 
 | 이슈 | 찾는 문자열 |
@@ -83,7 +111,7 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 | 외부 프로토콜 (http, https, ldap, 기타) | `://` (XML 네임스페이스, 스키마 주소, `www.` 주소 같은 흔한 경우는 제외) |
 | 하드코딩된 파일 경로 | `"C:`, `"D:`로 시작하거나, `"/`로 시작하고 `/`가 둘 이상인 문자열 |
 | EJB 문자열 (클래스만) | `EJB`가 들어간 줄 |
-| WebLogic 전용 어노테이션 (클래스만) | `@WLServlet`, `@WLFilter`, `@WLInitParam` (각각 `@WebServlet`, `@WebFilter`, `@WebInitParam`으로 바꾸라고 안내) |
+| WebLogic 전용 어노테이션 (클래스만) | `@WLServlet`, `@WLFilter`, `@WLInitParam` (각각 `@WebServlet`, `@WebFilter`, `@WebInitParam`으로 변경하도록 안내) |
 
 파일 이름으로도 찾습니다.
 
@@ -97,7 +125,8 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 
 import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF, WebSocket, JCE별로 개수를 세고, 폐기된 Oracle JDBC 패키지도 표시합니다.
 
-### Tomcat 배포 가능 여부
+#### Tomcat 배포 가능 여부
+
 보고서는 권장 서버를 "Apache Tomcat" 또는 "Java EE Compliant" 중 하나로 정합니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다.
 
 1. WebLogic이고 세션 저장소가 `replicated_if_clustered`면 Tomcat 불가(세션 클러스터 필요)
@@ -106,14 +135,21 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
 
-## 알려진 제한
-- 코드를 파싱하지 않고 줄 단위 문자열로 찾기 때문에 오탐과 미탐이 있을 수 있습니다. 이슈 목록은 확인할 곳 목록으로 쓰세요.
+## 제한 사항
+
+- 코드를 파싱하지 않고 줄 단위 문자열로 찾기 때문에 오탐과 미탐이 있을 수 있습니다. 이슈 목록은 검토할 위치를 찾는 용도로 사용합니다.
 - 서버 종류는 WebLogic 여부만 구분합니다.
 - `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록과 MANIFEST만 봅니다.
 - 확인은 직접 만든 테스트 입력과 GitHub에 공개된 WebLogic 예제 앱(oracle/weblogic-kubernetes-operator, oracle/docker-images, jeffreyawest/WInS_Demos, atricore/josso1의 예제)으로 했습니다. 실제 운영 중인 애플리케이션으로는 확인하지 않았습니다.
 
-## 받기
-`appscan.jar` 하나만 받으면 됩니다. 필요한 라이브러리와 한글 폰트가 모두 안에 들어 있습니다. 버전별 파일은 같은 이름의 태그에서 받을 수 있습니다.
+## 변경 이력
 
-## 라이선스
-[Apache License 2.0](LICENSE)입니다. 사용하는 라이브러리와 한글 폰트의 라이선스는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.
+버전별 변경 내역은 [RELEASE_NOTES.md](RELEASE_NOTES.md)에 있습니다.
+
+## 관련 문서
+
+- [배포 파일](https://github.com/sarcio/appscan): `appscan.jar`
+- [소스 저장소](https://github.com/sarcio/appscan-src)
+- [릴리스 노트](RELEASE_NOTES.md)
+- [Apache License 2.0](LICENSE)
+- [라이브러리와 폰트 라이선스](THIRD_PARTY_NOTICES.md)
