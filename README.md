@@ -1,8 +1,12 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.5.1)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.0)
 
-이 저장소에는 설명 문서(README, RELEASE_NOTES)만 있고 실행 파일은 없습니다.
+이 저장소에는 설명 문서(README, RELEASE_NOTES)와 라이선스 파일이 있고, 실행 파일은 아직 없습니다.
+
+## 라이선스
+
+appscan은 [Apache License 2.0](LICENSE)입니다. 사용하는 라이브러리와 폰트의 라이선스는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.
 
 ## 무엇을 하는 도구인가
 
@@ -120,7 +124,7 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 
 | 파일 | 내용 |
 |---|---|
-| `summary.pdf` | 요약 보고서 (한글): 현재 서버, 권장 서버, 세션 클러스터, 파일 수, 하드코딩된 IP, Java EE import, Servlet 버전, WebLogic 설정 |
+| `summary.pdf` | 요약 보고서 (한글 폰트 임베딩, 어느 PC에서나 같게 보임): 현재 서버, 권장 서버, 세션 클러스터, 파일 수, 하드코딩된 IP, Java EE import, Servlet 버전, WebLogic 설정 |
 | `summary.log` | 요약을 텍스트 표로 만든 것 |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 상세 |
