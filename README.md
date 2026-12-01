@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.1)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.2)
 
 war 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어서, 다른 WAS로 옮길 때 확인할 항목을 PDF와 로그로 정리해 주는 도구입니다. WebLogic 같은 상용 WAS에서 Apache Tomcat으로 옮기기 전에 옮길 수 있는지, 어디를 고쳐야 하는지 파악하는 용도입니다. web.xml, weblogic.xml, JSP, 클래스, jar, 프로퍼티 파일을 읽고, 줄 단위 문자열 검사로 찾기 때문에 빠르지만 오탐과 미탐이 있을 수 있습니다.
 
@@ -24,6 +24,8 @@ java -jar appscan.jar -f <war 파일 또는 디렉터리> [옵션]
 | `--skip:jspworking` | 이름이 `__`로 시작하는 JSP 작업 파일 제외 |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다.
+
+종료 코드: 정상 종료는 0, 입력 파일이 없거나 war로 읽을 수 없으면 1, 옵션 오류(`-f` 누락, 값 없음, `-v`가 0~3이 아님)는 2입니다.
 
 ```
 java -jar appscan.jar -f /u01/apps/shop.war
@@ -92,6 +94,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 ## 알려진 제한
 - JDK 9 이상에서는 클래스 파일 디컴파일이 실패합니다. procyon 0.5.30이 JDK 9에서 없어진 `sun.misc.URLClassPath`를 쓰기 때문입니다. 클래스 파일이 있는 애플리케이션은 Java 8로 실행하거나 `--skip:classdecompile`을 주세요. 후자는 클래스 쪽 import와 IP 검사를 하지 못합니다.
 - 서버 종류는 WebLogic 여부만 구분합니다.
+- web.xml이나 weblogic.xml이 올바른 XML이 아니면 오류를 출력하고 그 파일 분석을 건너뛴 채 나머지를 계속 분석합니다. 이때 보고서의 해당 항목은 "없음"과 구분되지 않습니다.
 - 작은 테스트용 war(web.xml, JSP, 클래스, jar, 프로퍼티)로 Java 8 전체 실행과 PDF 생성을 확인했습니다. Java 17은 디렉터리 분석과 `--skip:classdecompile` 사용 시만 확인했습니다. 실제 WebLogic 애플리케이션은 확인하지 않았습니다.
 
 ## 받기

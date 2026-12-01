@@ -4,6 +4,29 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.2 (2026-12-01)
+
+코드 검토에서 나온 문제를 고친 버전입니다. 분석 규칙은 그대로입니다.
+
+### Security
+- XML 외부 엔티티로 로컬 파일을 읽을 수 있던 문제. web.xml이나 weblogic.xml에서 외부 엔티티를 참조하면 그 파일 내용이 분석 결과에 들어갔습니다. 외부 엔티티와 외부 DTD를 읽지 않도록 막았습니다. 오래된 web.xml의 DOCTYPE은 그대로 읽히지만 DTD는 가져오지 않습니다.
+
+### Fixed
+- war 파일 분석에서 weblogic.xml 내용을 읽지 않아 `No file [null]`이 나오고, 세션 복제 설정이 있어도 Session Cluster가 `false`로 나오던 문제. 디렉터리와 war가 같은 결과를 냅니다.
+- 존재하지 않는 파일이나 war로 읽을 수 없는 파일을 주면 오류만 출력하고 종료 코드 0으로 끝나며 "Apache Tomcat"을 권장하던 문제. 이제 오류를 출력하고 종료 코드 1로 끝나며 보고서를 만들지 않습니다.
+- PDF의 "Imported Java EE Class" 표가 항상 0으로 나오던 문제. 콘솔과 같은 값이 나옵니다.
+- `--skip:nio`로 실행하면 JSP, 프로퍼티, jar를 읽다가 NullPointerException으로 멈추던 문제.
+- `-f`나 `-v`에 값을 주지 않으면 ArrayIndexOutOfBoundsException이 나던 문제. 이제 사용법 오류를 출력하고 종료 코드 2로 끝납니다.
+
+### Changed
+- `-f`가 없으면(다른 옵션만 준 경우) 경로를 묻지 않고 오류로 종료합니다(종료 코드 2).
+- `-v`에 0~3이 아닌 값을 주면 조용히 0으로 처리하던 것을 오류로 바꿨습니다.
+
+### Tested
+- 이전 버전(v0.6.1)으로 위 6가지를 재현한 뒤 같은 입력으로 수정 후 결과를 확인했습니다. XML 외부 엔티티로 읽게 한 테스트 파일 내용이 결과에 더 이상 나오지 않고, 같은 앱의 디렉터리와 war가 같은 Session Cluster 값을 냅니다.
+- Java 8에서 war 분석 전체(디컴파일 포함)와 PDF 7페이지 생성, 한글 이름 입력, `--skip:nio`를 다시 확인했고 Java 17은 `--skip:classdecompile`일 때 확인했습니다.
+- 디렉터리와 war의 `summary.log`는 war의 `META-INF/MANIFEST.MF` 한 개로 생기는 파일 수 차이를 빼고 같습니다.
+
 ## v0.6.1 (2026-12-01)
 
 `appscan.jar` 하나만으로 실행되도록 라이브러리를 한 jar에 합친 버전입니다. 기능은 v0.6.0과 같습니다.
