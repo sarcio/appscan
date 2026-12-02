@@ -4,6 +4,23 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.7 (2026-12-02)
+
+WebSphere 8.5.5, 9.0.5 설치본에 들어 있는 웹 모듈 78개(관리 콘솔, DefaultApplication, UDDI, 서비스 통합 버스 등)로 검증하면서 나온 문제를 고친 버전입니다. WebSphere 앱과 web.xml이 서버 클래스를 가리키는 앱의 판정이 바뀝니다.
+
+### Added
+- WebSphere 인식. `ibm-web-bnd`, `ibm-web-ext`(`.xmi`, `.xml`)가 있으면 현재 서버를 `WebSphere`로 둡니다. 이전에는 78개 모두 `Unknown`이었습니다. `ibm-ejb-jar-bnd`, `ibm-webservices-bnd` 같은 파일도 EJB, 웹 서비스 사용으로 남깁니다.
+- WebSphere 전용 타입(`com.ibm.websphere.`, `com.ibm.ws.`, `com.ibm.wsspi.`, `com.ibm.ejs.`, `com.ibm.isclite.`)과 권장 서버 `WebSphere`. 이전에는 WebSphere API로 만든 관리 콘솔까지 `Apache Tomcat`으로 판정했습니다(78개 중 52개). 이제 63개가 `WebSphere`, 11개가 `Apache Tomcat`, 4개가 `Java EE Compliant`입니다. Tomcat으로 남은 것은 Eclipse 도움말처럼 서버 클래스를 쓰지 않는 앱입니다.
+- web.xml의 `servlet-class`, `filter-class`, `listener-class`가 서버 전용 패키지(WebLogic, WebSphere, JBoss)를 가리키면 전용 타입 참조로 남깁니다. 앱이 import하지 않고 서버가 클래스를 제공하는 경우라 이전에는 보이지 않았습니다. WebLogic 예제 중 `HttpClusterServlet`을 쓰는 프록시 앱 등 5개의 권장 서버가 `WebLogic`으로 바뀝니다.
+
+### Fixed
+- 클래스가 많은 앱의 디컴파일이 매우 느리던 문제. procyon이 찾을 수 없는 타입(`WEB-INF/lib` jar 안의 클래스 등)을 참조될 때마다 파일 시스템과 클래스패스에서 다시 찾았습니다. 찾지 못한 이름을 기억해 두도록 바꿔, WebSphere 관리 콘솔(클래스 351개)이 몇 시간 걸리던 것이 4분 안팎으로 줄었습니다. war 입력에서는 `WEB-INF/classes`의 클래스를 처음부터 제 이름으로 찾아, 디컴파일 결과가 이전과 같도록 했습니다.
+
+### Tested
+- WebSphere 8.5.5, 9.0.5 웹 모듈 78개: 모두 종료 코드 0.
+- WebLogic 예제 123개: 클래스별 import 목록(`class.log`)이 v0.6.6과 모두 같고, 요약은 위 5개 앱의 판정만 바뀜.
+- 기존 테스트 입력 23개: 요약, `class.log`, `issue.log`가 v0.6.6과 같음.
+
 ## v0.6.6 (2026-12-02)
 
 외부 코드 검토에서 나온 분석 상태, 접속 정보 노출, JDBC 규칙, 옵션 처리 문제를 고치고, 분석 범위 표, 조치 완료 기준, `findings.csv`를 추가한 버전입니다. JDBC 규칙이 넓어져 같은 입력이라도 JDBC 이슈가 늘 수 있습니다.
