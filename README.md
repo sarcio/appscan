@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.5)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.6)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -54,7 +54,7 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 | `--skip:nio` | NIO 대신 `java.io`로 파일 목록 읽기 |
 | `--skip:jspworking` | 이름이 `__`로 시작하는 클래스 파일 제외 (디렉터리와 war 모두) |
 
-`--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다.
+`--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
 
 ### 종료 코드
 
@@ -62,28 +62,31 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 |---|---|
 | 0 | 정상 종료 |
 | 1 | 입력 파일 없음, WAR 파일 읽기 실패 |
-| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류) |
+| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
 ## 결과
 
-실행한 위치의 `data/<밀리초 시각>_<이름>/` 폴더에 만들어집니다.
+실행한 위치의 `data/<밀리초 시각>_<이름>/` 폴더에 만들어집니다. `<이름>`은 입력 경로의 마지막 요소입니다(`shop/`, `./shop`, `/u01/apps/shop` 모두 `shop`).
 
 | 파일 | 내용 |
 |---|---|
-| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 첫 장에 판정과 분석 상태, 이어서 번호 붙은 절과 이슈 상세 표(유형, 파일과 줄, 근거, 조치. 최대 300건) |
+| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 첫 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절과 이슈 상세 표(유형, 파일과 줄, 근거, 조치. 최대 300건) |
 | `summary.log` | 요약 표 (텍스트) |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 내용 |
 | `jsp.log`, `class.log` | JSP와 클래스에서 읽은 지시자, import, IP |
 | `issue.log` | 이슈 전체 목록 (종류, 근거, 파일과 줄 번호, 조치 안내) |
+| `findings.csv` | 이슈를 파일마다 한 행씩: 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 근거, 권장 조치. UTF-8(BOM). 수정 전후 결과를 비교하거나 PDF에서 생략된 행을 볼 때 씁니다. |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 
 ### 분석 상태
 
 요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 첫 장에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
 
+- JSP나 설정 파일(`.properties`, `.xml`)을 읽지 못하면(권한 없음 등) 그 파일만 건너뛰고 나머지는 분석합니다. 경로와 사유를 `[Incomplete]`에 남기고 종료 코드 3으로 끝납니다. 요약 표의 `JSP : Failed`, `Configuration : Failed`에 개수가 나옵니다.
+- PDF 첫 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 MANIFEST까지만)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
 - 클래스 파일을 디컴파일하지 못하면 그 개수를 표시합니다. 그 클래스의 import와 IP는 집계에서 빠집니다.
 - web.xml이 없는 경우(Servlet 3.0 이상에서는 정상일 수 있음)와 `--skip:classdecompile`로 디컴파일을 건너뛴 경우는 실패가 아니라 `[Note]`로 표시합니다. 건너뛴 경우 `Analysis`는 `Partial`입니다.
@@ -108,8 +111,8 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 
 | 이슈 | 찾는 문자열 |
 |---|---|
-| Oracle JDBC, Oracle JDBC XA, Apache Derby 패키지 | `"oracle.jdbc.driver`, `"oracle.jdbc.xa.`, `"org.apache.derby.jdbc.` |
-| JDBC 접속 문자열 (Oracle, SQL Server, DB2, MySQL, HSQLDB) | `jdbc:oracle:thin:@`, `jdbc:sqlserver://`, `jdbc:db2://`, `jdbc:mysql://`, `jdbc:hsqldb:hsql://` |
+| Oracle JDBC, Oracle JDBC XA, Apache Derby 패키지 | `oracle.jdbc.driver`, `oracle.jdbc.xa.`, `org.apache.derby.jdbc.`을 값으로 쓰는 경우(드라이버 클래스 이름 등). import 줄은 import 집계에서 따로 셉니다. |
+| JDBC 접속 문자열 (Oracle, SQL Server, DB2, MySQL, HSQLDB) | `jdbc:oracle:thin:`, `jdbc:sqlserver://`, `jdbc:db2://`, `jdbc:mysql://`, `jdbc:hsqldb:hsql://`. Java 문자열, 따옴표 없는 프로퍼티 값(`db.url=jdbc:mysql://...`), XML 속성 어디에 있든 찾습니다. |
 | JNDI | `.lookup(`, `.bind(`, `.rebind(`, `com.ibm.websphere.naming.` |
 | JNI | `System.loadLibrary(`, `System.load(` |
 | 외부 프로토콜 (http, https, ldap, 기타) | `://` (XML 네임스페이스, 스키마 주소, `www.` 주소 같은 흔한 경우와 JDBC 접속 문자열이 걸린 줄은 제외) |
@@ -130,6 +133,19 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 JSP와 클래스가 `weblogic.`이나 `jboss.`로 시작하는 타입을 import하면 WebLogic 전용 타입, JBoss 전용 타입 참조로 남깁니다.
 
 import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF, WebSocket, JCE별로 개수를 세고, 폐기된 Oracle JDBC 패키지도 표시합니다.
+
+이슈의 권장 조치는 유형마다 정해 둔 문장으로, 끝나면 무엇을 확인하면 되는지(예: JNDI lookup이면 "대상 WAS에 같은 이름으로 리소스를 등록하고 배포 후 조회 성공 확인")를 적습니다. `findings.csv`의 신뢰도는 실제 이관 작업일 가능성입니다. 문자열 `EJB`만 일치한 경우는 `low`로, 실제 lookup 호출이나 EJB 사용과 구분됩니다.
+
+#### 접속 정보 마스킹
+
+검출은 원문으로 하지만, `issue.log`, `findings.csv`, PDF, 디버그 출력에 쓰는 근거에서는 접속 정보를 `****`로 바꿉니다.
+
+- 이름이 password, passwd, pass, pwd, pw, secret, token, api key, access key, private key, credential로 끝나는 설정의 값 (`db.password=...`, `password: ...`, `password="..."`, URL 쿼리와 JDBC 옵션의 `password=...`)
+- `<password>...</password>`, `<property name="password" value="..."/>`
+- URL의 사용자 정보 (`http://user:****@host`), Oracle thin URL의 비밀번호 (`jdbc:oracle:thin:scott/****@db`)
+- `DriverManager.getConnection(url, "user", "...")`의 비밀번호 인자
+
+정해진 형태만 바꾸므로, 다른 이름의 변수에 든 비밀번호는 그대로 남을 수 있습니다. 보고서를 밖으로 보내기 전에 확인하십시오.
 
 #### Tomcat 배포 가능 여부
 

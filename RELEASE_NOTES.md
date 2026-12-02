@@ -4,6 +4,27 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.6 (2026-12-02)
+
+외부 코드 검토에서 나온 분석 상태, 접속 정보 노출, JDBC 규칙, 옵션 처리 문제를 고치고, 분석 범위 표, 조치 완료 기준, `findings.csv`를 추가한 버전입니다. JDBC 규칙이 넓어져 같은 입력이라도 JDBC 이슈가 늘 수 있습니다.
+
+### Added
+- `findings.csv`. 이슈를 파일마다 한 행씩 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 마스킹된 근거, 권장 조치로 내보냅니다. IP와 전용 타입 이슈처럼 여러 파일에 걸친 것도 파일마다 행이 나뉩니다. UTF-8(BOM)이고, `=`, `+`, `-`, `@`로 시작하는 값은 수식으로 실행되지 않게 막습니다.
+- PDF 첫 장의 분석 범위 표. JSP, 클래스, 설정 파일, jar별로 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지를 적습니다(jar는 MANIFEST까지만). 요약 표에도 `File Count : Configuration`, `JSP : Failed`, `Configuration : Failed`를 넣었습니다.
+- 이슈 유형별 권장 조치. "Review JSP file" 대신 끝나면 무엇을 확인할지 적습니다(예: JNDI lookup이면 대상 WAS에 같은 이름으로 리소스를 등록하고 배포 후 조회 성공 확인). 문자열 `EJB`만 일치한 경우는 신뢰도 `low`로 구분합니다.
+
+### Fixed
+- 읽을 수 없는 JSP나 설정 파일이 있어도 `Analysis: Complete`, 종료 코드 0으로 끝나던 문제. 이제 그 파일만 건너뛰고 경로와 사유를 `[Incomplete]`에 남기며 종료 코드 3으로 끝납니다. war 안의 항목을 읽지 못한 경우도 같습니다.
+- 설정 파일의 비밀번호가 `issue.log`에 그대로 남던 문제. 검출은 원문으로 하고, `issue.log`, `findings.csv`, PDF, 디버그 출력에 쓰는 근거에서는 비밀번호, 토큰, URL 사용자 정보, Oracle thin URL의 비밀번호, `getConnection`의 비밀번호 인자를 `****`로 바꿉니다.
+- `db.url=jdbc:mysql://...`처럼 따옴표 없는 프로퍼티 값의 JDBC URL을 `Protocol - Using [ etc ]`로 집계하던 문제. JDBC 규칙이 큰따옴표를 요구하지 않고 값의 시작에서 찾습니다. Oracle은 `jdbc:oracle:thin:user/password@`형도 잡습니다. Oracle, Derby 드라이버 패키지 규칙도 따옴표 없이 찾되 import 줄은 제외합니다.
+- 모르는 옵션(`--unknown`)이나 `--skip:` 값(`--skip:classdecompil`)을 조용히 무시하고 종료 코드 0으로 끝나던 문제. 이제 종료 코드 2입니다.
+- `-f shop/`처럼 경로 끝에 `/`가 있으면 결과 폴더가 `data/<시각>_`가 되던 문제. 앱 이름을 정규화한 경로의 마지막 요소에서 가져옵니다.
+
+### Tested
+- 검토 재현 입력(읽기 권한 없는 `.properties`, 여러 형태의 비밀번호, 따옴표 없는 JDBC URL)을 디렉터리와 war로 Java 17에서 실행: 디렉터리는 종료 코드 3, 콘솔(`-d -v 3` 포함), 로그, `findings.csv`, PDF 어디에도 비밀번호 원문이 남지 않음.
+- 기존 테스트 입력 23개: 따옴표 없는 Oracle URL이 있는 2개(big.war 1건, stress 300건)만 JDBC 이슈가 늘고 나머지는 같음.
+- WebLogic 예제 웹 앱 123개: 새 요약 행 외에는 v0.6.5와 같음.
+
 ## v0.6.5 (2026-12-02)
 
 WebLogic 8.1, 9.2, 10.3.6 설치본에 들어 있는 예제 웹 앱 123개(MedRec, examples, SIP 예제 등)로 검증하면서 나온 문제를 고친 버전입니다. WebLogic 전용 API를 쓰는 앱의 권장 서버가 바뀌므로 같은 입력이라도 판정이 달라질 수 있습니다.
