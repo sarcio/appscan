@@ -4,6 +4,28 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.5 (2026-12-02)
+
+WebLogic 8.1, 9.2, 10.3.6 설치본에 들어 있는 예제 웹 앱 123개(MedRec, examples, SIP 예제 등)로 검증하면서 나온 문제를 고친 버전입니다. WebLogic 전용 API를 쓰는 앱의 권장 서버가 바뀌므로 같은 입력이라도 판정이 달라질 수 있습니다.
+
+### Added
+- 권장 서버 `WebLogic`, `JBoss`. WebLogic 전용 타입을 import하거나 WebLogic 전용 어노테이션(`@WLServlet` 등)을 쓰면 `WebLogic`으로 둡니다. 이전에는 이런 코드가 있어도 `Apache Tomcat`으로 판정했습니다(예제 123개 중 12개). Java EE 기능과 함께 쓰는 경우도 `Java EE Compliant` 대신 `WebLogic`이 됩니다(22개). JBoss 전용 타입이면 `JBoss`입니다.
+- WebLogic이 미리 컴파일한 JSP 클래스(`WEB-INF/classes/jsp_servlet`)를 따로 셉니다. 요약 표에 `File Count : WebLogic precompiled JSP`를 넣고, 이슈 하나(`WebLogic precompiled JSP`)로 정리합니다. 이 클래스는 Java Class 수에 넣지 않고 디컴파일하지 않습니다. JSP 원본 없이 이 클래스만 있으면 권장 서버를 `WebLogic`으로 둡니다.
+
+### Fixed
+- 같은 앱을 디렉터리로 넣을 때와 war로 넣을 때 결과가 다르던 문제. 디렉터리는 procyon 기본 설정으로, war는 명시적 import 설정으로 디컴파일해서 import 개수(예: JSF 9개와 11개)와 줄 번호가 달랐고, 디렉터리에서는 내부 클래스를 따로 디컴파일했습니다. 이제 둘 다 같은 설정으로 디컴파일하고 내부 클래스는 바깥 클래스에 포함합니다. 예제의 디렉터리와 war 14쌍이 모두 같은 결과를 냅니다.
+- WebLogic이 컴파일한 JSP 클래스에 들어 있는 WebLogic 버전 문자열(`10.3.6.0`, `8.1.6.0`)을 하드코딩된 IP로 잡던 문제(8개 앱).
+- WebLogic이 컴파일한 JSP 클래스를 procyon이 디컴파일하지 못해 분석이 `Incomplete`, 종료 코드 3으로 끝나던 문제(MedRec 8.1 mainWebApp).
+- WebLogic이 컴파일한 JSP 클래스의 `weblogic.servlet.jsp.*` 같은 참조를 앱 코드의 전용 타입 참조로 세던 문제.
+- `--skip:jspworking`이 war 입력에서는 듣지 않던 문제.
+
+### Tested
+- WebLogic 8.1, 9.2, 10.3.6 예제 웹 앱 123개: 모두 종료 코드 0. Java 17에서도 같은 결과.
+- 기존 테스트 입력 23개: 새 요약 행 외에는 v0.6.4와 같고, WebLogic 전용 API를 쓰는 4개(sessmigr, javaxwebapp의 디렉터리와 war)만 권장 서버가 `WebLogic`으로 바뀜.
+
+### Known limitations
+- SIP Servlet(`javax.servlet.sip`, `sip.xml`)은 따로 보지 않아 SIP 애플리케이션도 `Apache Tomcat`으로 판정될 수 있습니다.
+
 ## v0.6.4 (2026-12-01)
 
 v0.6.3을 다시 검토해 나온 집계 오류, 판정 근거, 오류 처리, PDF 구성을 고친 버전입니다. 이슈 규칙과 IP 집계가 바뀌어 같은 입력이라도 이슈와 IP 수가 늘 수 있습니다.
