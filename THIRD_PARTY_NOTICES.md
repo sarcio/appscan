@@ -10,7 +10,9 @@ appscan은 Apache License 2.0(`LICENSE`)으로 배포됩니다. 아래 구성 �
 | Procyon | 0.6.0 | 클래스 파일 디컴파일 | Apache 2.0 | `lib/procyon-core-0.6.0.jar`, `lib/procyon-compilertools-0.6.0.jar` |
 | SLF4J | 1.7.25 | 로깅 (Procyon 의존) | MIT | `lib/slf4j-api-1.7.25.jar`, `lib/slf4j-nop-1.7.25.jar` |
 | Noto Sans KR | Regular, 부분 추출본 | PDF에 임베딩하는 한글 폰트 | SIL OFL 1.1 | `src/main/java/io/sarc/appscan/result/NotoSansKR-Regular.ttf` |
-| GitHub Advisory Database (OSV 형식) | 2026-12-03 스냅샷 | 라이브러리 취약점 대조 | CC-BY 4.0 | `src/main/java/io/sarc/appscan/security/vulndb.tsv.gz` |
+| GitHub Advisory Database (OSV 형식) | 2026-12-02 스냅샷 | 라이브러리 취약점 대조 | CC-BY 4.0 | `src/main/java/io/sarc/appscan/security/vulndb.tsv.gz` |
+| CISA Known Exploited Vulnerabilities | 2026.11.30 | 실제 공격에 쓰인 취약점 표시 | CC0 1.0 (미국 정부 저작물) | `src/main/java/io/sarc/appscan/security/kev.tsv.gz` |
+| endoflife.date | 2026-12-03 스냅샷 | 지원이 끝난 프레임워크 버전 표시 | MIT | `src/main/java/io/sarc/appscan/security/eol.tsv.gz` |
 
 라이선스 전문은 `licenses/` 폴더에 있습니다: `Apache-2.0.txt`, `slf4j-MIT.txt`, `OFL-NotoSansKR.txt`.
 
@@ -31,6 +33,14 @@ Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Sour
 라이브러리 취약점 대조에 쓰는 `vulndb.tsv.gz`는 GitHub Advisory Database(https://github.com/github/advisory-database)의 Maven 권고를 OSV(https://osv.dev)가 배포하는 형식(https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip)으로 받아 가공한 것입니다. Copyright GitHub, Inc. Creative Commons Attribution 4.0 International(CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)로 배포됩니다.
 
 바꾼 점: 철회된 권고를 빼고, 권고마다 ID, CVE, 심각도, Maven 좌표, 영향 버전 범위, 요약 160자만 남겨 한 줄씩 적었습니다. 만드는 방법은 소스 저장소의 `tools/update-vulndb.py`에 있습니다.
+
+## CISA Known Exploited Vulnerabilities
+
+`kev.tsv.gz`는 미국 CISA의 Known Exploited Vulnerabilities 카탈로그(https://www.cisa.gov/known-exploited-vulnerabilities-catalog, https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json)에서 CVE, 등록일, 랜섬웨어 사용 여부만 남긴 것입니다. CC0 1.0으로 배포됩니다.
+
+## endoflife.date
+
+`eol.tsv.gz`는 endoflife.date(https://endoflife.date, https://github.com/endoflife-date/endoflife.date)의 제품별 지원 주기 중 appscan이 Maven 패키지와 연결하는 제품(Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus)의 주기, 지원 종료일, 최신 버전만 남긴 것입니다. Copyright endoflife.date contributors. MIT License로 배포됩니다.
 
 ## Apache PDFBox 고지문
 

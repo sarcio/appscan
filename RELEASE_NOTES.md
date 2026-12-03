@@ -4,6 +4,41 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.10 (2026-12-03)
+
+취약점 데이터를 jar 밖에서 바꿀 수 있게 하고, Spring Boot 앱에서 나오던 오탐을 정리한 버전입니다.
+
+### Added
+- `--vulndb <all.zip 또는 폴더>`. 내장 데이터 대신 OSV가 배포하는 Maven 취약점 데이터(`https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip`)를 그대로 읽어 대조합니다. 새 jar 없이 최신 취약점으로 다시 대조할 수 있습니다. 파일이 없으면 종료 코드 1, OSV 권고가 없으면 2.
+- 보고서에 취약점 데이터의 출처(jar 내장 또는 `--vulndb` 경로)와 기준일. 기준일이 90일을 넘으면 갱신 안내.
+- 설정 파일의 외부 주소에 그 키를 읽는 코드(클래스, 줄, 메소드)를 권장 조치에 적습니다(`@Value("${키}")`, `getProperty("키")`, `@ConfigurationProperties`).
+- 코드 보안 규칙의 근거로 CWE와 OWASP Top 10 항목을 권장 조치 앞에 적습니다.
+- 실제 공격에 쓰인 취약점 표시. CISA Known Exploited Vulnerabilities(2026-11-30 기준 1,810건)에 있는 CVE를 권장 조치, PDF 첫 장, `Security` 표의 `KEV` 열, `libraries.csv`의 `exploited_kev`에 표시하고, 표는 KEV가 있는 라이브러리부터 보여 줍니다. `--vulndb`와 같은 폴더에 `known_exploited_vulnerabilities.json`을 두면 그것을 씁니다.
+- 지원 종료 확인(`SEC-EOL-LIB`). Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus의 버전을 endoflife.date 지원 주기와 대조해, 지원이 끝난 주기를 제품과 주기마다 한 건으로 알리고 지원 중인 버전을 권장합니다. `libraries.csv`에 `release_line`, `end_of_life` 열.
+- 애플리케이션 구조. PDF의 `Application Structure` 절에 IDE의 패키지 탐색기처럼 패키지, 클래스, JSP 폴더와 파일을 계층 트리로 보여 주고, 패키지마다 파일 수와 이관, 보안 이슈 수를, 클래스마다 역할(Controller, Service, Repository 등)과 이슈 수를 적습니다. 전체 목록과 패키지 간 import는 `structure.csv`.
+- PDF 여백. 번호 붙은 절이 각각 새 페이지에서 시작하고, 제목 아래와 본문과 표 사이, 표 칸 안쪽 여백을 넓혔습니다.
+
+### Changed
+- 라이브러리 권장 조치에 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 적고, 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다.
+- 이슈 상세를 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나누고, 같은 유형에서 조치가 바로 위와 같으면 "위와 같음"으로 줄입니다. 표가 다음 페이지로 넘어가면 유형과 조치를 다시 적습니다.
+- PDF 표지를 결론 한 장으로 바꿨습니다. 권장 서버와 근거, 먼저 처리할 항목 3개(실제 공격 확인 취약점, 서버 전용 API, 지원 종료, CRITICAL, 코드 보안 항목, 이관 이슈 순), 실제 공격이 확인된 CVE와 영향 라이브러리 수, 지원 종료 버전, 분석 실패와 생략, 식별하지 못한 jar 수, 분석 일시, appscan 버전, 데이터 기준일.
+- 보안 상세의 취약한 라이브러리를 취약점마다 한 행에서 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶고, 실제 공격이 확인된 것부터 싣습니다. Spring Boot WAR 기준으로 PDF가 25쪽 안팎에서 15~19쪽이 됐습니다.
+- Spring Boot를 쓰는 앱이면 개별 jar보다 Spring Boot 버전을 올려 의존 버전을 함께 맞추도록 안내합니다.
+- `Security` 절의 jar 수를 실제 jar 파일 수로 세고, 식별한 라이브러리 수를 따로 적습니다(한 jar에 여러 라이브러리가 든 경우 요약 표의 jar 수와 달라 보이던 문제).
+- Tomcat 판정 문구를 "배포할 수 있는 것으로 확인"에서 "분석한 범위에서 배포를 막는 요소를 찾지 못했습니다"로 바꿨습니다.
+- 내장 데이터에 SEMVER 범위와 버전 목록만 있는 권고도 넣었습니다(7,130건에서 7,151건). 기준일은 데이터를 받은 날이 아니라 권고들의 최종 수정일입니다(2026-12-02).
+- 실행할 때 화면 없는(headless) 모드로 동작합니다. macOS에서 PDF를 만들 때 Java가 Dock에 떠서 입력 포커스를 가져가던 문제.
+
+### Fixed
+- Spring의 URL 매핑(`@GetMapping("/v1/...")` 등)과 `"/v1/..."`, `"/api/..."` 같은 API 경로를 하드코딩된 파일 경로로 잡던 문제.
+- 호스트 없는 `"://"`, `file://`, XML `schemaLocation`, `META-INF/maven/`의 pom.xml을 외부 주소로 잡던 문제. 실행 가능한 Spring Boot WAR의 로더 클래스(`org/springframework/boot/loader/`)는 앱 코드가 아니므로 이슈 규칙을 적용하지 않습니다.
+- 설정 파일에 이미 있는 주소에 "주소를 설정으로 빼라"는 조치를 붙이던 문제. 대상 환경에서 그 값(또는 환경 변수)을 지정하라고 안내합니다.
+
+### Tested
+- `sh tests/run.sh`: 21개 사례 모두 통과. `--vulndb`(폴더, zip, 없는 파일, OSV가 아닌 파일), 같은 폴더의 KEV 목록을 읽는지, 위 오탐 사례를 추가했습니다.
+- WebLogic 예제와 WebSphere 앱 샘플은 이번 버전으로 다시 돌리지 않았습니다.
+- Spring Boot WAR 6개: 하드코딩된 파일 경로 70건과 외부 주소 18건의 오탐이 사라지고, 권장 서버 판정은 같습니다. 같은 `all.zip`으로 `--vulndb`와 내장 데이터의 `libraries.csv`가 같습니다. 6개 모두 Spring Framework 5.2, Spring Boot 2.2, Log4j 2.12 지원 종료와 Spring4Shell(CVE-2022-22965, KEV)이 나옵니다.
+
 ## v0.6.9 (2026-12-03)
 
 보안 점검을 넣은 버전입니다. 별도 보안 도구가 없는 환경에서도, 이관하면서 같이 고칠 보안 문제를 같은 보고서에서 볼 수 있게 했습니다. 보안 항목은 권장 서버 판정에 영향을 주지 않습니다.

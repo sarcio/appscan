@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.9)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.10)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -22,7 +22,7 @@ WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다
 - WAR 파일이나 배포 디렉터리를 읽어 WAS 이관 시 확인할 항목을 정리합니다.
 - 클래스 파일을 디컴파일해 소스 코드 없이 분석할 수 있습니다.
 - EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic과 WebSphere 전용 기능을 찾습니다.
-- 라이브러리의 알려진 취약점(오프라인 대조)과 코드, 설정의 보안 취약 패턴을 함께 찾습니다. 별도 보안 도구가 없어도 쓸 수 있습니다.
+- 라이브러리의 알려진 취약점(오프라인 대조)과 코드, 설정의 보안 취약 패턴을 함께 찾습니다. 별도 보안 도구가 없어도 쓸 수 있고, 취약점 데이터는 jar를 바꾸지 않고 최신 OSV 데이터로 바꿔 대조할 수 있습니다(`--vulndb`).
 - 이슈마다 규칙 ID, 위치, 권장 조치를 `findings.csv`로 내보내고, `--baseline`으로 이전 결과와 비교해 해소, 잔존, 신규 항목을 보여 줍니다.
 - 한글 폰트를 포함한 PDF 보고서와 텍스트 로그를 생성합니다.
 - 필요한 라이브러리와 한글 폰트를 포함한 단일 JAR 파일로 실행합니다.
@@ -42,6 +42,7 @@ java -jar appscan.jar -f <WAR 파일 또는 디렉터리> [옵션]
 java -jar appscan.jar -f /u01/apps/shop.war
 java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findings.csv
+java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 
 ```
 
@@ -57,6 +58,7 @@ java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findi
 | `--skip:nio` | NIO 대신 `java.io`로 파일 목록 읽기 |
 | `--skip:jspworking` | 이름이 `__`로 시작하는 클래스 파일 제외 (디렉터리와 war 모두) |
 | `--baseline <findings.csv>` | 이전 실행의 `findings.csv`와 비교해 `baseline.csv`를 만들고 PDF 첫 장에 규칙별 표를 넣음 ([이전 결과와 비교](#이전-결과와-비교)) |
+| `--vulndb <all.zip 또는 폴더>` | 내장 데이터 대신 OSV가 배포하는 취약점 데이터로 라이브러리를 대조 ([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)) |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
 
@@ -65,8 +67,8 @@ java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findi
 | 코드 | 의미 |
 |---|---|
 | 0 | 정상 종료 |
-| 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline` 파일 없음 |
-| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님) |
+| 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline`이나 `--vulndb` 파일 없음 |
+| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님, `--vulndb` 파일에 OSV 권고가 없음) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
@@ -76,13 +78,14 @@ java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findi
 
 | 파일 | 내용 |
 |---|---|
-| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 첫 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절과 이슈 상세 표(유형, 파일과 줄, 근거, 조치. 최대 300건) |
+| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지에 결론 한 장(권장 서버와 근거, 먼저 처리할 항목 3개, 실제 공격이 확인된 취약점, 취약한 라이브러리, 지원 종료 버전, 이슈 수, 분석 범위, 분석 일시와 appscan 버전과 데이터 기준일), 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세 표(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나눕니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다. 같은 유형에서 조치가 바로 위와 같으면 "위와 같음"으로 줄이고, 표가 다음 페이지로 넘어가면 유형과 조치를 다시 적습니다(`findings.csv`에는 행마다 있습니다) |
 | `summary.log` | 요약 표 (텍스트) |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 내용 |
 | `jsp.log`, `class.log` | JSP와 클래스에서 읽은 지시자, import, IP |
 | `issue.log` | 이슈 전체 목록 (종류, 근거, 파일과 줄 번호, 조치 안내) |
-| `libraries.csv` | `WEB-INF/lib`의 jar마다 식별한 Maven 좌표(그룹, 이름, 버전), 식별 방법, 심각도별 취약점 수, 권장 버전, 취약점 ID. 다른 보안 도구에 넘길 라이브러리 목록으로도 씁니다. |
+| `libraries.csv` | `WEB-INF/lib`의 jar마다 식별한 Maven 좌표(그룹, 이름, 버전), 식별 방법, 심각도별 취약점 수, 권장 버전, 취약점 ID, 실제 공격이 확인된 CVE(`exploited_kev`), 지원 주기(`release_line`, 예: Spring Boot 2.2)와 지원 종료일(`end_of_life`, 끝났으면 `ended`). 다른 보안 도구에 넘길 라이브러리 목록으로도 씁니다. |
+| `structure.csv` | 애플리케이션 구조. 패키지와 JSP 폴더마다 파일 수, 역할(Controller, Service 등), 이관 이슈 수, 보안 이슈 수, import하는 다른 패키지([애플리케이션 구조](#애플리케이션-구조)) |
 | `findings.csv` | 이슈를 파일마다 한 행씩: 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 근거, 권장 조치. UTF-8(BOM). 수정 전후 결과를 비교하거나 PDF에서 생략된 행을 볼 때 씁니다. |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 | `baseline.csv` | `--baseline`을 준 경우만. 항목마다 상태(resolved, remaining, new, unverified), 규칙 ID, 유형, 파일, 이번 줄 번호, 이전 줄 번호, 근거, 권장 조치 |
@@ -132,6 +135,15 @@ Baseline : data/1764600000000_shop/findings.csv
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
 - **프로퍼티와 XML 설정**: 애플리케이션 안의 모든 `.properties`, `.xml` 파일에서 IP와 이슈 규칙을 찾습니다.
 
+#### 애플리케이션 구조
+
+디컴파일한 클래스와 JSP로 애플리케이션 자체의 구조를 정리해 PDF의 `Application Structure` 절과 `structure.csv`에 넣습니다. 이관 작업과 보안 이슈가 어느 패키지에 몰려 있는지 보는 용도입니다.
+
+- IDE의 패키지 탐색기처럼 패키지(▣)와 클래스(○), JSP 폴더(▣)와 JSP 파일(◇)을 계층 트리로 보여 줍니다. 모든 패키지가 같은 접두사(`io.sarc.tour` 등)로 시작하면 그 접두사를 맨 위 노드로 둡니다.
+- 패키지와 폴더 행에는 그 아래 전체의 파일 수, 이관 이슈 수, 보안 이슈 수(코드 규칙만, 라이브러리 제외)를, 클래스 행에는 역할과 그 클래스의 이슈 수를 적습니다. 이슈가 어느 클래스에 몰려 있는지 바로 보입니다.
+- 클래스와 JSP가 300개를 넘으면 PDF에는 패키지와 폴더까지만 싣고, 전체는 `structure.csv`에 둡니다. `structure.csv`의 `uses` 열에 패키지마다 import하는 애플리케이션의 다른 패키지가 있습니다.
+- 역할은 어노테이션과 클래스 이름으로 나눕니다. Controller(`@Controller`, `@RestController`, Struts Action), Servlet, Filter(필터, 리스너, 인터셉터), Service(`@Service`, `*Service`), Repository(`@Repository`, `@Mapper`, `*Dao`, `*Mapper`), Entity(`@Entity`), DTO(`*Dto`, `*VO`), Config(`@Configuration`, `@SpringBootApplication`), Component(`@Component`), 그 밖은 Other입니다.
+
 #### 이슈 규칙
 
 JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고, 걸리면 파일과 줄 번호와 함께 `issue.log`에 남깁니다. 규칙은 서로 따로 검사하므로 한 줄이 여러 이슈에 걸릴 수 있습니다(예: JDBC 접속 문자열과 JNDI lookup이 같은 줄에 있는 경우). 클래스의 줄 번호는 디컴파일한 소스 기준입니다.
@@ -142,8 +154,8 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 | JDBC 접속 문자열 (Oracle, SQL Server, DB2, MySQL, HSQLDB) | `jdbc:oracle:thin:`, `jdbc:sqlserver://`, `jdbc:db2://`, `jdbc:mysql://`, `jdbc:hsqldb:hsql://`. Java 문자열, 따옴표 없는 프로퍼티 값(`db.url=jdbc:mysql://...`), XML 속성 어디에 있든 찾습니다. |
 | JNDI | `.lookup(`, `.bind(`, `.rebind(`, `com.ibm.websphere.naming.` |
 | JNI | `System.loadLibrary(`, `System.load(` |
-| 외부 프로토콜 (http, https, ldap, 기타) | `://` (XML 네임스페이스, 스키마 주소, `www.` 주소 같은 흔한 경우는 제외). JDBC 접속 문자열은 그 URL만 빼고 보므로, 같은 줄에 다른 URL이 있으면 그 URL은 따로 잡습니다. |
-| 하드코딩된 파일 경로 | `"C:\`나 `"D:/` 같은 드라이브 경로, `/home`, `/usr`, `/var`, `/opt`, `/tmp`, `/data`, `/etc`, `/mnt`, `/export`, `/app`, `/apps`, `/nas`, `/log`, `/logs`, `/backup`, `/u01` 같은 서버 디렉터리로 시작하는 문자열. 그리고 `.`과 `:`이 없는 줄에서 `"/`로 시작하고 `/`가 둘 이상인 문자열 |
+| 외부 프로토콜 (http, https, ldap, 기타) | `http://host`처럼 프로토콜 이름과 호스트가 함께 있는 주소. `"://"`만 있는 문자열과 `file://`, XML 네임스페이스와 `schemaLocation`, `www.` 주소 같은 흔한 경우, `META-INF/maven/`의 pom.xml은 제외합니다. JDBC 접속 문자열은 그 URL만 빼고 보므로, 같은 줄에 다른 URL이 있으면 그 URL은 따로 잡습니다. 설정 파일의 주소는 그 키를 읽는 코드(`@Value("${키}")`, `getProperty("키")`, `@ConfigurationProperties`)의 클래스, 줄, 메소드를 찾아 권장 조치에 적습니다. |
+| 하드코딩된 파일 경로 | `"C:\`나 `"D:/` 같은 드라이브 경로, `/home`, `/usr`, `/var`, `/opt`, `/tmp`, `/data`, `/etc`, `/mnt`, `/export`, `/app`, `/apps`, `/nas`, `/log`, `/logs`, `/backup`, `/u01` 같은 서버 디렉터리로 시작하는 문자열. 그리고 `.`과 `:`이 없는 줄에서 `"/`로 시작하고 `/`가 둘 이상인 문자열. URL 매핑 어노테이션(`@GetMapping`, `@RequestMapping`, `@Path`, `@WebServlet` 등)의 줄과 `"/v1/..."`, `"/api/..."` 같은 API 경로는 파일 경로가 아니므로 제외 |
 | EJB 문자열 (클래스만) | `EJB`가 들어간 줄 |
 | WebLogic 전용 어노테이션 (클래스만) | `@WLServlet`, `@WLFilter`, `@WLInitParam` (각각 `@WebServlet`, `@WebFilter`, `@WebInitParam`으로 변경하도록 안내) |
 
@@ -164,6 +176,8 @@ JSP와 클래스가 서버 전용 패키지의 타입을 import하면 그 서버
 
 import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF, WebSocket, JCE별로 개수를 세고, 폐기된 Oracle JDBC 패키지도 표시합니다.
 
+실행 가능한 Spring Boot WAR의 맨 위에 있는 `org/springframework/boot/loader/` 클래스는 앱 코드가 아니라 Spring Boot가 넣은 실행 로더라서 이슈 규칙을 적용하지 않습니다.
+
 이슈의 권장 조치는 유형마다 정해 둔 문장으로, 끝나면 무엇을 확인하면 되는지(예: JNDI lookup이면 "대상 WAS에 같은 이름으로 리소스를 등록하고 배포 후 조회 성공 확인")를 적습니다. `findings.csv`의 신뢰도는 실제 이관 작업일 가능성입니다. 문자열 `EJB`만 일치한 경우는 `low`로, 실제 lookup 호출이나 EJB 사용과 구분됩니다.
 
 #### 접속 정보 마스킹
@@ -181,26 +195,96 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 두 가지를 봅니다. 결과는 PDF의 `Security` 절과 첫 장 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
 
-**라이브러리 취약점.** jar 안에 넣어 둔 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식, 이 버전은 2026-12-03 기준 7,130건)와 오프라인으로 대조합니다. 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
+**라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-02 기준 7,151건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
 
 - jar의 `META-INF/maven/.../pom.properties`에서 정확한 좌표를 읽습니다. 여러 라이브러리를 합친(shaded) jar는 들어 있는 것을 모두 봅니다.
 - `pom.properties`가 없으면 파일 이름(`commons-collections-3.2.1.jar`, `name_1.2.3.jar`)으로, 이름에 버전이 없으면 MANIFEST의 버전으로 식별합니다. OSGi 번들 이름(`org.springframework.web-3.0.5.RELEASE.jar`는 `org.springframework:spring-web`)과 WebLogic이 다시 묶은 jar(`com.bea.core.apache.log4j_1.2.13.jar`는 `log4j:log4j`)도 알아봅니다. 이름만으로는 틀릴 수 있어서 데이터에 있는 이름으로만 정하고, 권장 조치에 "실제 라이브러리와 버전이 맞는지 먼저 확인"을 붙입니다. `libraries.csv`의 `note`에 식별하지 못한 이유(이름에 버전 없음, 이 이름의 권고 없음, 여러 그룹에 같은 이름)가 나옵니다.
 - CRITICAL과 HIGH는 취약점마다 한 행, MODERATE와 LOW는 jar마다 한 행으로 묶습니다.
 - 권장 버전은 수정 버전을 따라 올라가며 데이터 기준 알려진 취약점이 더 없는 가장 낮은 버전입니다. 수정 버전이 없는 취약점이 남으면 그렇다고 적습니다.
-- 데이터는 릴리스할 때마다 새로 받습니다. 그 뒤에 공개된 취약점은 다음 버전에서 반영됩니다.
+- 권장 조치에는 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 함께 적습니다(예: "logback-core: 현재 1.2.3. 1.5.34 이상으로 올리고(취약점 데이터 2026-12-02 기준 알려진 취약점이 없는 가장 낮은 버전), ..."). 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다. 근거는 행마다 CVE 번호(없으면 GHSA ID)입니다.
+- `Security` 절의 jar 수는 실제 jar 파일 수이고, 식별한 라이브러리 수는 따로 적습니다. 여러 라이브러리를 합친 jar는 하나의 jar에서 라이브러리가 여럿 나옵니다.
+- Spring Boot를 쓰는 앱이면, 권장 버전은 그 라이브러리 하나만 본 최소 수정 버전이므로 jar를 하나씩 올리기보다 Spring Boot 버전을 올려 Boot가 관리하는 의존 버전을 함께 맞추는 방법을 먼저 검토하라고 안내합니다(PDF는 보안 상세 머리에 한 번, `findings.csv`는 행마다).
+- PDF 첫 장, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
+- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-11-30 기준 1,810건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 첫 장과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
+- **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-03 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다.
 
-**코드와 설정의 취약 패턴.** 한 줄만 보고 판단할 수 있는 것으로 좁혀 오탐을 줄였습니다. 요청 값이 그 줄까지 실제로 오는지는 추적하지 않으므로 확정된 취약점이 아니라 검토할 위치입니다.
+##### 취약점 데이터 갱신 (`--vulndb`)
 
-| 규칙 ID | 찾는 것 |
-|---|---|
-| `SEC-CREDENTIAL` | 하드코딩된 비밀번호, 토큰, 키(마스킹과 같은 기준). 코드에서는 문자열 값만 봅니다(`password = request.getParameter(...)`는 제외). `${...}`, `ENC(...)` 같은 자리표시자, 공백이나 `\u` 이스케이프가 든 화면 문구, 다국어 메시지 파일(`_ko`, `_ja` 같은 로캘 접미사나 이름에 resources, messages, labels가 든 `.properties`)은 제외 |
-| `SEC-SQL-CONCAT` | SQL 문자열에 변수를 이어 붙인 줄 (`"SELECT ... WHERE id = '" + id`). `?`를 쓰는 SQL은 해당하지 않습니다 |
-| `SEC-XSS` | JSP가 요청 값을 이스케이프 없이 출력하는 줄 (`<%= request.getParameter(...) %>`, `out.print(request.getParameter(...))`, 템플릿의 `${param.x}`). `<c:out>`, `fn:escapeXml`은 제외 |
-| `SEC-DESERIALIZATION` | `new ObjectInputStream(`, `new XMLDecoder(`, XStream `fromXML(` |
-| `SEC-COMMAND` | `Runtime.getRuntime().exec(`, `new ProcessBuilder(` |
-| `SEC-WEAK-CRYPTO` | MD5, SHA-1 해시, DES, 3DES, RC2, RC4, Blowfish, ECB 모드, 모드 없는 `"AES"` |
-| `SEC-TLS-VERIFY` | `ALLOW_ALL_HOSTNAME_VERIFIER`, `NoopHostnameVerifier`, `TrustAllStrategy`, `TrustSelfSignedStrategy` |
-| `SEC-DIR-LISTING` | weblogic.xml `index-directory-enabled` true, WebSphere `enable-directory-browsing`, `directoryBrowsingEnabled` true |
+jar에 넣은 데이터는 그 버전을 만든 날 기준이라, 그 뒤에 공개된 취약점은 들어 있지 않습니다. 새 jar를 기다리지 않고 최신 데이터로 대조하려면 아래 두 파일을 받아 `--vulndb`로 지정합니다. 로그인이나 API 키는 필요 없습니다.
+
+| 파일 | 받는 곳 | 내용 | 갱신 |
+|---|---|---|---|
+| `all.zip` (필수) | https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip | Java 라이브러리(Maven)의 공개 취약점 전체. [OSV](https://osv.dev)(OpenSSF)가 [GitHub Advisory Database](https://github.com/advisories)를 [OSV 형식](https://ossf.github.io/osv-schema/)으로 배포. 압축 약 10MB | 매일 |
+| `known_exploited_vulnerabilities.json` (선택) | https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json | 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(KEV). 약 2MB | 수시(주 몇 회) |
+
+KEV 목록은 어떤 취약점을 먼저 고칠지 정하는 데 중요합니다. 실제 공격에 쓰인 취약점(예: Spring4Shell, Log4Shell)은 PDF 첫 장과 `Security` 표 맨 위에 "실제 공격 확인"으로 따로 나오기 때문에, `all.zip`을 갱신할 때 KEV 목록도 같이 받는 것을 권장합니다.
+
+**1. 인터넷이 되는 PC에서 두 파일을 한 폴더에 받습니다.** KEV 파일은 이름을 바꾸지 않습니다. appscan은 `all.zip`과 같은 폴더에서 이 이름의 파일을 찾습니다.
+
+```sh
+mkdir vulndb
+cd vulndb
+curl -O https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip
+curl -O https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+```
+
+Windows PowerShell에서는 다음과 같이 받습니다. 브라우저로 두 주소를 열어 저장해도 됩니다.
+
+```powershell
+mkdir vulndb; cd vulndb
+Invoke-WebRequest https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip -OutFile all.zip
+Invoke-WebRequest https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json -OutFile known_exploited_vulnerabilities.json
+```
+
+**2. 폴더째 분석할 서버로 옮깁니다.** 압축을 풀 필요는 없습니다.
+
+```text
+/u01/appscan/
+  appscan.jar
+  vulndb/
+    all.zip                                  <- --vulndb로 지정
+    known_exploited_vulnerabilities.json     <- 같은 폴더에 있으면 자동으로 함께 읽음
+```
+
+**3. `--vulndb`에 `all.zip`을 지정해 실행합니다.**
+
+```sh
+cd /u01/appscan
+java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
+```
+
+**4. 어떤 데이터를 썼는지 확인합니다.** 실행 로그 앞부분에 두 줄이 나옵니다.
+
+```text
+[...] vulnerability data : OSV Maven advisories (GitHub Advisory Database, CC-BY 4.0) snapshot 2026-12-02, 7151 advisories, 13241 rows, from vulndb/all.zip
+[...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.11.30 (released 2026-11-30), 1810 CVEs, from vulndb/known_exploited_vulnerabilities.json
+```
+
+- `exploited (KEV)` 줄 끝이 `from appscan.jar 내장`이면 KEV 파일을 찾지 못한 것입니다. 파일 이름과 위치(`all.zip`과 같은 폴더)를 확인합니다.
+- PDF의 `Security` 절에도 두 데이터의 기준일과 경로가 나옵니다. `libraries.csv`의 `exploited_kev` 열에 실제 공격이 확인된 CVE가 나옵니다.
+
+**참고**
+
+- 압축을 푼 `.json` 파일들이 든 폴더를 줘도 됩니다(`--vulndb vulndb/osv-maven/`). 하위 폴더까지 읽고, KEV 파일은 그 폴더에서 찾습니다.
+- `all.zip`의 기준일은 권고들의 최종 수정일(`modified`) 중 가장 최근 날짜, KEV의 기준일은 CISA가 목록을 낸 날짜(`dateReleased`)입니다.
+- OSV 형식의 범위 표현(ECOSYSTEM과 SEMVER 범위, `fixed`, `last_affected`, 범위 없이 버전 목록만 있는 권고)을 모두 읽고, 철회된 권고(`withdrawn`)와 Maven이 아닌 패키지는 뺍니다. GitHub의 심각도(`database_specific.severity`)가 없는 권고(전체의 0.1% 미만)는 내장 데이터와 같이 뺍니다.
+- 같은 `all.zip`이면 내장 데이터와 같은 결과가 나옵니다. JSON을 읽는 시간만큼(약 10초) 실행이 길어집니다.
+- `--vulndb` 파일이 없으면 종료 코드 1, OSV 권고가 하나도 없는 파일이면 종료 코드 2로 끝납니다. KEV 파일을 읽지 못하면 실행은 계속하고 jar에 넣은 KEV 목록을 쓰며, 그 사실을 분석 상태의 `[Note]`에 남깁니다.
+- 지원 종료 정보(endoflife.date)는 jar에 넣은 것을 씁니다.
+- 데이터의 라이선스는 OSV(GitHub Advisory Database)가 CC-BY 4.0, KEV가 CC0 1.0입니다. 보고서에 출처를 적습니다.
+
+**코드와 설정의 취약 패턴.** 한 줄만 보고 판단할 수 있는 것으로 좁혀 오탐을 줄였습니다. 요청 값이 그 줄까지 실제로 오는지는 추적하지 않으므로 확정된 취약점이 아니라 검토할 위치입니다. CVE는 특정 제품의 취약점에 붙는 번호라서 이런 코드 패턴에는 없고, 대신 권장 조치 앞에 근거로 CWE(취약점 유형 분류)와 OWASP Top 10 항목을 적습니다.
+
+| 규칙 ID | 근거 | 찾는 것 |
+|---|---|---|
+| `SEC-CREDENTIAL` | CWE-798, A07 | 하드코딩된 비밀번호, 토큰, 키(마스킹과 같은 기준). 코드에서는 문자열 값만 봅니다(`password = request.getParameter(...)`는 제외). `${...}`, `ENC(...)` 같은 자리표시자, 공백이나 `\u` 이스케이프가 든 화면 문구, 다국어 메시지 파일(`_ko`, `_ja` 같은 로캘 접미사나 이름에 resources, messages, labels가 든 `.properties`, Eclipse `plugin.properties`), 따옴표 없는 값 뒤에 단어가 이어지는 화면 문구(`confirmPassword=Confirm password`), `:`로 이은 설정 이름(`x.passwordVal:passwordVal:no`)은 제외. `이름: 값` 형식은 이름이 줄 맨 앞에 오는 YAML 줄이거나 값이 따옴표로 묶였을 때만 봅니다 |
+| `SEC-SQL-CONCAT` | CWE-89, A03 | SQL 문자열에 변수를 이어 붙인 줄 (`"SELECT ... WHERE id = '" + id`). `?`를 쓰는 SQL은 해당하지 않습니다 |
+| `SEC-XSS` | CWE-79, A03 | JSP가 요청 값을 이스케이프 없이 출력하는 줄 (`<%= request.getParameter(...) %>`, `out.print(request.getParameter(...))`, 템플릿의 `${param.x}`). `<c:out>`, `fn:escapeXml`은 제외 |
+| `SEC-DESERIALIZATION` | CWE-502, A08 | `new ObjectInputStream(`, `new XMLDecoder(`, XStream `fromXML(` |
+| `SEC-COMMAND` | CWE-78, A03 | `Runtime.getRuntime().exec(`, `new ProcessBuilder(` |
+| `SEC-WEAK-CRYPTO` | CWE-327, CWE-328, A02 | MD5, SHA-1 해시, DES, 3DES, RC2, RC4, Blowfish, ECB 모드, 모드 없는 `"AES"` |
+| `SEC-TLS-VERIFY` | CWE-295, A07 | `ALLOW_ALL_HOSTNAME_VERIFIER`, `NoopHostnameVerifier`, `TrustAllStrategy`, `TrustSelfSignedStrategy` |
+| `SEC-DIR-LISTING` | CWE-548, A05 | weblogic.xml `index-directory-enabled` true, WebSphere `enable-directory-browsing`, `directoryBrowsingEnabled` true |
 
 주석 줄은 보지 않습니다. SQL 인젝션이나 XSS를 데이터 흐름까지 따라가는 분석, 인증과 권한 설정 점검, 서버 설정 점검은 하지 않습니다.
 
