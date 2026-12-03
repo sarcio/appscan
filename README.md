@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.11)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.12)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -152,9 +152,9 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 |---|---|
 | Oracle JDBC, Oracle JDBC XA, Apache Derby 패키지 | `oracle.jdbc.driver`, `oracle.jdbc.xa.`, `org.apache.derby.jdbc.`을 값으로 쓰는 경우(드라이버 클래스 이름 등). import 줄은 import 집계에서 따로 셉니다. |
 | JDBC 접속 문자열 (Oracle, SQL Server, DB2, MySQL, HSQLDB) | `jdbc:oracle:thin:`, `jdbc:sqlserver://`, `jdbc:db2://`, `jdbc:mysql://`, `jdbc:hsqldb:hsql://`. Java 문자열, 따옴표 없는 프로퍼티 값(`db.url=jdbc:mysql://...`), XML 속성 어디에 있든 찾습니다. |
-| JNDI | `.lookup(`, `.bind(`, `.rebind(`, `com.ibm.websphere.naming.` |
+| JNDI | `.lookup(`, `com.ibm.websphere.naming.`, 이름에 context, ctx, naming, jndi가 든 객체(또는 `new InitialContext()`)의 `.bind(`, `.rebind(`. jQuery의 `$(x).bind(`나 웹 프레임워크 세션의 `bind()`는 JNDI가 아니므로 제외 |
 | JNI | `System.loadLibrary(`, `System.load(` |
-| 외부 프로토콜 (http, https, ldap, 기타) | `http://host`처럼 프로토콜 이름과 호스트가 함께 있는 주소. `"://"`만 있는 문자열과 `file://`, XML 네임스페이스와 `schemaLocation`, `www.` 주소 같은 흔한 경우, `META-INF/maven/`의 pom.xml은 제외합니다. JDBC 접속 문자열은 그 URL만 빼고 보므로, 같은 줄에 다른 URL이 있으면 그 URL은 따로 잡습니다. 설정 파일의 주소는 그 키를 읽는 코드(`@Value("${키}")`, `getProperty("키")`, `@ConfigurationProperties`)의 클래스, 줄, 메소드를 찾아 권장 조치에 적습니다. |
+| 외부 프로토콜 (http, https, ldap, 기타) | `http://host`처럼 네트워크 프로토콜(http, https, ldap, ftp, rmi, t3, iiop, amqp, mqtt, redis 등) 이름과 호스트가 함께 있는 주소. 제외: `"://"`만 있는 문자열, `file://`과 앱 내부 스킴(`classpath:`, `engine://` 등), 주석 줄, XML 네임스페이스(`xmlns`, `xmlns:x`), `schemaLocation`, DTD와 XSD 주소(`<!DOCTYPE` 다음 줄에 있어도), `www.` 주소 같은 흔한 경우, `META-INF/maven/`의 pom.xml. JSP와 HTML에서는 브라우저가 여는 주소(`href`, `src`, `action`, `onclick` 같은 이벤트 속성, taglib `uri`, `&lt;...&gt;`로 쓴 예시 마크업)도 서버가 부르는 것이 아니므로 제외합니다. JDBC 접속 문자열은 그 URL만 빼고 보므로, 같은 줄에 다른 URL이 있으면 그 URL은 따로 잡습니다. 설정 파일의 주소는 그 키를 읽는 코드(`@Value("${키}")`, `getProperty("키")`, `@ConfigurationProperties`)의 클래스, 줄, 메소드를 찾아 권장 조치에 적습니다. |
 | 하드코딩된 파일 경로 | `"C:\`나 `"D:/` 같은 드라이브 경로, `/home`, `/usr`, `/var`, `/opt`, `/tmp`, `/data`, `/etc`, `/mnt`, `/export`, `/app`, `/apps`, `/nas`, `/log`, `/logs`, `/backup`, `/u01` 같은 서버 디렉터리로 시작하는 문자열. 그리고 `.`과 `:`이 없는 줄에서 `"/`로 시작하고 `/`가 둘 이상인 문자열. URL 매핑 어노테이션(`@GetMapping`, `@RequestMapping`, `@Path`, `@WebServlet` 등)의 줄과 `"/v1/..."`, `"/api/..."` 같은 API 경로는 파일 경로가 아니므로 제외 |
 | EJB 문자열 (클래스만) | `EJB`가 들어간 줄 |
 | WebLogic 전용 어노테이션 (클래스만) | `@WLServlet`, `@WLFilter`, `@WLInitParam` (각각 `@WebServlet`, `@WebFilter`, `@WebInitParam`으로 변경하도록 안내) |
@@ -172,7 +172,7 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 | `struts-config.xml` | Apache Struts 사용 |
 | `weblogic.xml` | WebLogic 사용 |
 
-JSP와 클래스가 서버 전용 패키지의 타입을 import하면 그 서버의 전용 타입 참조로 남깁니다. WebLogic은 `weblogic.`, JBoss는 `jboss.`, WebSphere는 `com.ibm.websphere.`, `com.ibm.ws.`, `com.ibm.wsspi.`, `com.ibm.ejs.`, `com.ibm.isclite.`입니다(IBM JDK의 `com.ibm.jvm`이나 DB2 드라이버의 `com.ibm.db2`는 해당하지 않습니다). web.xml의 `servlet-class`, `filter-class`, `listener-class`가 이 패키지의 클래스를 가리키는 경우도 같습니다. 앱은 import하지 않고 서버가 클래스를 제공하는 경우(WebLogic의 `HttpClusterServlet`, WebSphere의 서블릿과 필터)라서 import 규칙으로는 보이지 않기 때문입니다.
+JSP와 클래스가 서버 전용 패키지의 타입을 import하면 그 서버의 전용 타입 참조로 남깁니다. WebLogic은 `weblogic.`, JBoss는 `jboss.`(Weld, JBoss Logging, RESTEasy, Netty 3, Jandex처럼 `WEB-INF/lib`에 넣어 어느 서버에서나 쓰는 `org.jboss` 라이브러리는 제외), WebSphere는 `com.ibm.websphere.`, `com.ibm.ws.`, `com.ibm.wsspi.`, `com.ibm.ejs.`, `com.ibm.isclite.`입니다(IBM JDK의 `com.ibm.jvm`이나 DB2 드라이버의 `com.ibm.db2`는 해당하지 않습니다). web.xml의 `servlet-class`, `filter-class`, `listener-class`가 이 패키지의 클래스를 가리키는 경우도 같습니다. 앱은 import하지 않고 서버가 클래스를 제공하는 경우(WebLogic의 `HttpClusterServlet`, WebSphere의 서블릿과 필터)라서 import 규칙으로는 보이지 않기 때문입니다.
 
 import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF, WebSocket, JCE별로 개수를 세고, 폐기된 Oracle JDBC 패키지도 표시합니다.
 
@@ -198,7 +198,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 **라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-02 기준 7,151건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
 
 - jar의 `META-INF/maven/.../pom.properties`에서 정확한 좌표를 읽습니다. 여러 라이브러리를 합친(shaded) jar는 들어 있는 것을 모두 봅니다.
-- `pom.properties`가 없으면 파일 이름(`commons-collections-3.2.1.jar`, `name_1.2.3.jar`)으로, 이름에 버전이 없으면 MANIFEST의 버전으로 식별합니다. OSGi 번들 이름(`org.springframework.web-3.0.5.RELEASE.jar`는 `org.springframework:spring-web`)과 WebLogic이 다시 묶은 jar(`com.bea.core.apache.log4j_1.2.13.jar`는 `log4j:log4j`)도 알아봅니다. 이름만으로는 틀릴 수 있어서 데이터에 있는 이름으로만 정하고, 권장 조치에 "실제 라이브러리와 버전이 맞는지 먼저 확인"을 붙입니다. `libraries.csv`의 `note`에 식별하지 못한 이유(이름에 버전 없음, 이 이름의 권고 없음, 여러 그룹에 같은 이름)가 나옵니다.
+- `pom.properties`가 없으면 파일 이름(`commons-collections-3.2.1.jar`, `name_1.2.3.jar`)으로, 이름에 버전이 없으면 MANIFEST의 버전으로 식별합니다. OSGi 번들 이름(`org.springframework.web-3.0.5.RELEASE.jar`는 `org.springframework:spring-web`)과 WebLogic이 다시 묶은 jar(`com.bea.core.apache.log4j_1.2.13.jar`는 `log4j:log4j`)도 알아봅니다. 이름만으로는 틀릴 수 있어서 데이터에 있는 이름으로만 정하고, 권장 조치에 "실제 라이브러리와 버전이 맞는지 먼저 확인"을 붙입니다. `libraries.csv`의 `note`에 식별하지 못한 이유(이름에 버전 없음, 이 이름의 권고 없음, 여러 그룹에 같은 이름)가 나옵니다. 취약점 데이터에 이름이 없어도, 이름이 정해진 계열(Spring 핵심 모듈, Spring Boot, Security, Data, Batch, Cloud 등, iBATIS, MyBatis-Spring, `tomcat-embed-*`)은 좌표를 정합니다.
 - CRITICAL과 HIGH는 취약점마다 한 행, MODERATE와 LOW는 jar마다 한 행으로 묶습니다.
 - 권장 버전은 수정 버전을 따라 올라가며 데이터 기준 알려진 취약점이 더 없는 가장 낮은 버전입니다. 수정 버전이 없는 취약점이 남으면 그렇다고 적습니다.
 - 권장 조치에는 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 함께 적습니다(예: "logback-core: 현재 1.2.3. 1.5.34 이상으로 올리고(취약점 데이터 2026-12-02 기준 알려진 취약점이 없는 가장 낮은 버전), ..."). 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다. 근거는 행마다 CVE 번호(없으면 GHSA ID)입니다.
@@ -206,7 +206,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - Spring Boot를 쓰는 앱이면, 권장 버전은 그 라이브러리 하나만 본 최소 수정 버전이므로 jar를 하나씩 올리기보다 Spring Boot 버전을 올려 Boot가 관리하는 의존 버전을 함께 맞추는 방법을 먼저 검토하라고 안내합니다(PDF는 보안 상세 머리에 한 번, `findings.csv`는 행마다).
 - PDF 첫 장, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
 - **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-11-30 기준 1,810건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 첫 장과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
-- **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-03 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다.
+- **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-03 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
 
 ##### 취약점 데이터 갱신 (`--vulndb`)
 
@@ -279,7 +279,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 |---|---|---|
 | `SEC-CREDENTIAL` | CWE-798, A07 | 하드코딩된 비밀번호, 토큰, 키(마스킹과 같은 기준). 코드에서는 문자열 값만 봅니다(`password = request.getParameter(...)`는 제외). `${...}`, `ENC(...)` 같은 자리표시자, 공백이나 `\u` 이스케이프가 든 화면 문구, 다국어 메시지 파일(`_ko`, `_ja` 같은 로캘 접미사나 이름에 resources, messages, labels가 든 `.properties`, Eclipse `plugin.properties`), 따옴표 없는 값 뒤에 단어가 이어지는 화면 문구(`confirmPassword=Confirm password`), `:`로 이은 설정 이름(`x.passwordVal:passwordVal:no`)은 제외. `이름: 값` 형식은 이름이 줄 맨 앞에 오는 YAML 줄이거나 값이 따옴표로 묶였을 때만 봅니다 |
 | `SEC-SQL-CONCAT` | CWE-89, A03 | SQL 문자열에 변수를 이어 붙인 줄 (`"SELECT ... WHERE id = '" + id`). `?`를 쓰는 SQL은 해당하지 않습니다 |
-| `SEC-XSS` | CWE-79, A03 | JSP가 요청 값을 이스케이프 없이 출력하는 줄 (`<%= request.getParameter(...) %>`, `out.print(request.getParameter(...))`, 템플릿의 `${param.x}`). `<c:out>`, `fn:escapeXml`은 제외 |
+| `SEC-XSS` | CWE-79, A03 | JSP가 요청 값을 이스케이프 없이 출력하는 줄 (`<%= request.getParameter(...) %>`, `out.print(request.getParameter(...))`, 템플릿과 HTML 속성의 `${param.x}`). `<c:out>`, `<c:if test="${param.x}">`처럼 커스텀 태그 속성에 쓴 EL, `fn:escapeXml`, `${param.x == 'a' ? 'checked' : ''}`처럼 요청 값을 비교만 하고 출력하지 않는 EL은 제외 |
 | `SEC-DESERIALIZATION` | CWE-502, A08 | `new ObjectInputStream(`, `new XMLDecoder(`, XStream `fromXML(` |
 | `SEC-COMMAND` | CWE-78, A03 | `Runtime.getRuntime().exec(`, `new ProcessBuilder(` |
 | `SEC-WEAK-CRYPTO` | CWE-327, CWE-328, A02 | MD5, SHA-1 해시, DES, 3DES, RC2, RC4, Blowfish, ECB 모드, 모드 없는 `"AES"` |
@@ -301,7 +301,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으로 봅니다. 어느 쪽을 쓰는지로 대상 Tomcat 버전도 정합니다.
 
 - `javax.*`를 쓰면 Tomcat 9.0, `jakarta.*`를 쓰면 Tomcat 10.1 이상, web.xml이 Servlet 6.1이면 Tomcat 11.0입니다. 둘을 함께 쓰면 "혼용"으로 표시하고 한쪽으로 통일하라고 안내합니다. import가 없으면 web.xml 버전과 Spring Boot(2는 javax, 3은 jakarta), Spring Framework(5는 javax, 6은 jakarta) 버전을 봅니다. `javax`에서 10.1 이상으로 가려면 코드를 `jakarta`로 바꾸거나 Apache Tomcat Migration Tool for Jakarta EE로 변환해야 합니다.
-- 최소 Java 버전은 앱 클래스 파일 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17)나 Tomcat(10.1은 Java 11, 11.0은 Java 17)의 요구가 더 높으면 그쪽을 따릅니다.
+- 최소 Java 버전은 앱 클래스 파일과 `WEB-INF/lib`의 jar(jar마다 클래스 몇 개를 읽음. `module-info.class`와 `META-INF/versions/`는 제외) 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17, Spring 4는 6, Spring 3은 5)나 Tomcat(9.0은 Java 8, 10.1은 11, 11.0은 17)의 요구가 더 높으면 그쪽을 따릅니다. 근거에 어느 클래스나 jar 때문인지 적습니다.
 - PDF 표지의 "버전과 근거" 행에 대상 Tomcat 버전, 최소 Java 버전, 각각의 근거, 배포를 막는 기능, 구현체 때문에 괜찮은 기능을 적습니다. `summary.log`에는 `TO-BE Tomcat Version`과 `Minimum Java`가 나옵니다.
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.

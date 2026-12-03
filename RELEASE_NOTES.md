@@ -4,6 +4,32 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.12 (2026-12-03)
+
+실제 애플리케이션으로 확인하면서 찾은 오탐과 누락을 고치고, 그 샘플 확인을 저장소에서 계속 돌릴 수 있게 한 버전입니다.
+
+### Added
+- 실제 애플리케이션 샘플 테스트(`tests/samples`). Maven Central의 공개 WAR 11개(Struts 2.3과 7.0, Wicket 8과 10, Shiro, JSPWiki, Axis2 1.8과 2.0, Jolokia, Hawtio 2와 4)와 test_was 앱 2개를 받아 돌리고, 앱마다 판정과 규칙별 건수를 기대 결과와 비교합니다.
+- 최소 Java 버전에 `WEB-INF/lib` jar의 클래스 파일 버전도 반영합니다(JSPWiki 2.12는 Java 11, Axis2 2.0은 Java 17).
+- 이름이 정해진 라이브러리 계열(Spring 핵심 모듈, Spring Boot, Security, Data 등, iBATIS, MyBatis-Spring, `tomcat-embed-*`)은 취약점 데이터에 이름이 없어도 식별합니다. 지원 종료 항목의 jar 목록이 빠짐없이 나오고, 같은 이름이 두 그룹에 있어 놓치던 `tomcat-embed-core`의 취약점도 나옵니다.
+- endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)의 지원 종료를 근거와 대체 제품과 함께 알립니다.
+
+### Fixed
+- Weld(`org.jboss.weld`) 같은 `org.jboss` 오픈소스 라이브러리를 JBoss 전용 API로 보고 권장 서버를 JBoss로 판정하던 문제(Wicket 예제).
+- jQuery `$(x).bind(`, dojo `dojo.io.bind(`, 웹 프레임워크 세션의 `bind()`를 JNDI bind로 잡던 문제.
+- 외부 주소: DTD와 XSD 주소(`<!DOCTYPE` 다음 줄 포함), `xmlns:x` 선언, 주석의 참고 링크, JSP와 HTML에서 브라우저가 여는 주소(`href`, `src`, `onclick`, taglib `uri`), 네트워크가 아닌 스킴(`engine://` 등)을 잡던 문제. JSPWiki 126건이 5건, Struts 2.3 쇼케이스 83건이 0건이 됐습니다.
+- XSS: `<c:if test="${param.x}">`처럼 커스텀 태그 속성에 쓴 EL과 `${param.x == 'a' ? ... : ...}`처럼 비교만 하는 EL을 잡던 문제. 요청 값을 그대로 찍는 `value="${param.x}"`는 그대로 잡습니다.
+- `META-INF/maven/`의 pom.xml 빌드 설정을 하드코딩된 비밀번호로 잡던 문제.
+- 최소 Java 근거가 Spring 2.5, 4.3 앱에서도 "Spring Framework 5 요구 사항"으로 나오던 문제. 프레임워크별 최소 Java를 바로잡고(Spring 3은 5, 4는 6, 5는 8, 6은 17), 클래스나 jar 근거를 함께 적습니다.
+- endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(Spring 2.5 등)을 지원 종료로 보지 않던 문제.
+- 지원 종료 항목이 붙는 jar가 디렉터리와 WAR 입력에서 달라지던 문제.
+
+### Tested
+- `sh tests/run.sh`: 28개 사례 모두 통과. 위 오탐 사례(onclick, 주석 링크, 여러 줄 DOCTYPE, `xmlns:x`, 비교 EL, 커스텀 태그 EL)와 실제 XSS, iBATIS, Spring 모듈 jar를 테스트 입력에 추가했습니다.
+- `python3 -I tests/samples/run.py`: 샘플 13개 모두 종료 코드 0. javax판은 Tomcat 9.0, jakarta판(Struts 7, Wicket 10, Axis2 2.0, Hawtio 4)은 10.1 이상으로 나옵니다.
+- test_was의 legacyshop, modernshop을 Tomcat 9.0.124에 실제로 배포해 판정(Apache Tomcat, Tomcat 9.0, Java 8 이상)대로 동작하는 것을 확인했습니다.
+- WebLogic 예제와 WebSphere 앱 샘플은 이번 버전으로 다시 돌리지 않았습니다.
+
 ## v0.6.11 (2026-12-03)
 
 Tomcat 판정을 더 정확하게 하고, 대상 Tomcat 버전과 Java 버전을 알려 주는 버전입니다. YAML 설정도 읽습니다.
