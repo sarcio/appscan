@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.7)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.8)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -21,7 +21,8 @@ WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다
 
 - WAR 파일이나 배포 디렉터리를 읽어 WAS 이관 시 확인할 항목을 정리합니다.
 - 클래스 파일을 디컴파일해 소스 코드 없이 분석할 수 있습니다.
-- EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic 전용 기능을 찾습니다.
+- EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic과 WebSphere 전용 기능을 찾습니다.
+- 이슈마다 규칙 ID, 위치, 권장 조치를 `findings.csv`로 내보내고, `--baseline`으로 이전 결과와 비교해 해소, 잔존, 신규 항목을 보여 줍니다.
 - 한글 폰트를 포함한 PDF 보고서와 텍스트 로그를 생성합니다.
 - 필요한 라이브러리와 한글 폰트를 포함한 단일 JAR 파일로 실행합니다.
 
@@ -39,6 +40,7 @@ java -jar appscan.jar -f <WAR 파일 또는 디렉터리> [옵션]
 ```sh
 java -jar appscan.jar -f /u01/apps/shop.war
 java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
+java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findings.csv
 
 ```
 
@@ -53,6 +55,7 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 | `--skip:classdecompile` | 클래스 파일 디컴파일 생략 |
 | `--skip:nio` | NIO 대신 `java.io`로 파일 목록 읽기 |
 | `--skip:jspworking` | 이름이 `__`로 시작하는 클래스 파일 제외 (디렉터리와 war 모두) |
+| `--baseline <findings.csv>` | 이전 실행의 `findings.csv`와 비교해 `baseline.csv`를 만들고 PDF 첫 장에 규칙별 표를 넣음 ([이전 결과와 비교](#이전-결과와-비교)) |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
 
@@ -61,8 +64,8 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 | 코드 | 의미 |
 |---|---|
 | 0 | 정상 종료 |
-| 1 | 입력 파일 없음, WAR 파일 읽기 실패 |
-| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값) |
+| 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline` 파일 없음 |
+| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
@@ -80,6 +83,28 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 | `issue.log` | 이슈 전체 목록 (종류, 근거, 파일과 줄 번호, 조치 안내) |
 | `findings.csv` | 이슈를 파일마다 한 행씩: 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 근거, 권장 조치. UTF-8(BOM). 수정 전후 결과를 비교하거나 PDF에서 생략된 행을 볼 때 씁니다. |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
+| `baseline.csv` | `--baseline`을 준 경우만. 항목마다 상태(resolved, remaining, new, unverified), 규칙 ID, 유형, 파일, 이번 줄 번호, 이전 줄 번호, 근거, 권장 조치 |
+
+### 이전 결과와 비교
+
+이관 작업을 하면서 앱을 다시 분석할 때 `--baseline`에 이전 실행의 `findings.csv`를 주면, 남은 작업이 어떻게 바뀌었는지 보여 줍니다.
+
+```sh
+java -jar appscan.jar -f shop.war --baseline data/1764600000000_shop/findings.csv
+```
+
+```text
+Baseline : data/1764600000000_shop/findings.csv
+  resolved 3, remaining 2, new 1, unverified 0
+```
+
+- 같은 항목은 규칙 ID, 앱 기준 상대 경로, 근거(공백을 하나로 정리)가 같은 것입니다. 줄 번호는 다른 코드를 고치기만 해도 바뀌므로 비교에 쓰지 않고, 이번과 이전의 위치를 보여 주는 데만 씁니다. 같은 파일에 같은 근거가 두 번 나오면 두 건으로 셉니다.
+- `resolved`(해소): 이전에 있었고, 이번에 분석한 파일에서 사라진 항목입니다. 파일을 지운 경우도 해소입니다.
+- `remaining`(잔존): 이전에도 이번에도 있는 항목입니다.
+- `new`(신규): 이번에 새로 생긴 항목입니다.
+- `unverified`(미확인): 이전에 있었지만 이번 실행이 그 파일을 분석하지 못해 해소 여부를 알 수 없는 항목입니다. `--skip:classdecompile`로 클래스를 건너뛰었거나 디컴파일에 실패한 클래스가 있으면 클래스 항목이, 읽지 못한 JSP나 설정 파일, 분석하지 못한 web.xml이나 weblogic.xml, `--skip:jspworking`으로 뺀 파일의 항목이 여기에 들어갑니다. 분석을 생략한 것이 해소로 보이지 않게 하기 위해서입니다.
+- PDF 첫 장에는 규칙별 해소, 잔존, 신규, 미확인 수를 표로 넣습니다. 비교는 종료 코드에 영향을 주지 않습니다.
+- 근거 문장은 버전마다 달라질 수 있으므로 같은 버전의 appscan으로 만든 `findings.csv`와 비교하는 것이 정확합니다.
 
 ### 분석 상태
 
@@ -96,7 +121,7 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 ### 분석 항목
 
 - **파일 구성**: 확장자별 파일 수, JSP와 클래스 수, 심볼릭 링크 수
-- **서버 종류**: `WEB-INF/weblogic.xml`이 있으면 WebLogic, `ibm-web-bnd`나 `ibm-web-ext`(`.xmi`, `.xml`)가 있으면 WebSphere, 둘 다 없으면 `Unknown`
+- **현재 서버(AS-IS)**: 서버 전용 설정 파일로 정합니다. `WEB-INF/weblogic.xml`이 있으면 WebLogic, `ibm-web-bnd`나 `ibm-web-ext`(`.xmi`, `.xml`)가 있으면 WebSphere, 둘 다 없으면 `Unknown`. 권장 서버(TO-BE)는 이와 별개로 코드가 무엇에 기대는지로 정합니다([Tomcat 배포 가능 여부](#tomcat-배포-가능-여부))
 - **web.xml**: Servlet 스펙 버전, 그리고 context-param, listener, taglib, servlet, servlet-mapping, filter, filter-mapping, ejb-local-ref, mime-mapping, persistence-context-ref, resource-env-ref, resource-ref의 개수와 내용
 - **weblogic.xml**: session-descriptor, servlet-descriptor, jsp-descriptor, charset-params, context-root. 세션 저장소(`PersistentStoreType` 또는 `persistent-store-type`)가 `replicated_if_clustered`면 클러스터 세션 복제를 쓰는 것으로 봅니다. `<wls:context-root>`처럼 네임스페이스 접두사가 붙은 요소도 읽습니다.
 - **JSP**: `<%@ page %>`의 `import`, `contentType`, `pageEncoding` 값, 하드코딩된 IP
@@ -115,7 +140,7 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 | JDBC 접속 문자열 (Oracle, SQL Server, DB2, MySQL, HSQLDB) | `jdbc:oracle:thin:`, `jdbc:sqlserver://`, `jdbc:db2://`, `jdbc:mysql://`, `jdbc:hsqldb:hsql://`. Java 문자열, 따옴표 없는 프로퍼티 값(`db.url=jdbc:mysql://...`), XML 속성 어디에 있든 찾습니다. |
 | JNDI | `.lookup(`, `.bind(`, `.rebind(`, `com.ibm.websphere.naming.` |
 | JNI | `System.loadLibrary(`, `System.load(` |
-| 외부 프로토콜 (http, https, ldap, 기타) | `://` (XML 네임스페이스, 스키마 주소, `www.` 주소 같은 흔한 경우와 JDBC 접속 문자열이 걸린 줄은 제외) |
+| 외부 프로토콜 (http, https, ldap, 기타) | `://` (XML 네임스페이스, 스키마 주소, `www.` 주소 같은 흔한 경우는 제외). JDBC 접속 문자열은 그 URL만 빼고 보므로, 같은 줄에 다른 URL이 있으면 그 URL은 따로 잡습니다. |
 | 하드코딩된 파일 경로 | `"C:\`나 `"D:/` 같은 드라이브 경로, `/home`, `/usr`, `/var`, `/opt`, `/tmp`, `/data`, `/etc`, `/mnt`, `/export`, `/app`, `/apps`, `/nas`, `/log`, `/logs`, `/backup`, `/u01` 같은 서버 디렉터리로 시작하는 문자열. 그리고 `.`과 `:`이 없는 줄에서 `"/`로 시작하고 `/`가 둘 이상인 문자열 |
 | EJB 문자열 (클래스만) | `EJB`가 들어간 줄 |
 | WebLogic 전용 어노테이션 (클래스만) | `@WLServlet`, `@WLFilter`, `@WLInitParam` (각각 `@WebServlet`, `@WebFilter`, `@WebInitParam`으로 변경하도록 안내) |
@@ -152,7 +177,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 #### Tomcat 배포 가능 여부
 
-보고서는 권장 서버를 "Apache Tomcat", "Java EE Compliant", "WebLogic", "WebSphere", "JBoss" 중 하나로 정합니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다. Tomcat으로 판정될 상황인데 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면 "Review Needed"로 둡니다. Tomcat 판정은 Java EE 사용 흔적이 없다는 데 근거하므로, 클래스가 빠지면 그 근거가 성립하지 않기 때문입니다.
+보고서는 권장 서버를 "Apache Tomcat", "Java EE Compliant", "WebLogic", "WebSphere", "JBoss" 중 하나로 정합니다. 현재 서버(AS-IS)는 설정 파일로 정하지만, 권장 서버는 코드가 실제로 쓰는 서버 전용 API와 Java EE 기능으로 정합니다. 그래서 weblogic.xml만 있고 WebLogic API를 쓰지 않는 앱은 현재 서버가 WebLogic이어도 권장 서버가 Tomcat일 수 있고, 이때 weblogic.xml의 설정은 이슈로 남아 옮길 작업이 됩니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다. Tomcat으로 판정될 상황인데 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면 "Review Needed"로 둡니다. Tomcat 판정은 Java EE 사용 흔적이 없다는 데 근거하므로, 클래스가 빠지면 그 근거가 성립하지 않기 때문입니다.
 
 1. WebLogic 전용 타입을 import하거나 WebLogic 전용 어노테이션을 쓰거나, JSP가 원본 없이 WebLogic이 컴파일한 클래스로만 있으면 "WebLogic". 코드를 고치기 전에는 다른 서버에서 실행되지 않기 때문입니다. WebSphere 전용 타입이면 "WebSphere", JBoss 전용 타입이면 "JBoss"
 2. WebLogic이고 세션 저장소가 `replicated_if_clustered`면 Tomcat 불가(세션 클러스터 필요)
@@ -164,7 +189,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 ## 제한 사항
 
 - 코드를 파싱하지 않고 줄 단위 문자열로 찾기 때문에 오탐과 미탐이 있을 수 있습니다. 이슈 목록은 검토할 위치를 찾는 용도로 사용합니다.
-- 서버 종류는 WebLogic과 WebSphere만 구분합니다. WebSphere는 weblogic.xml처럼 설정 내용까지 분석하지 않고, 파일이 있다는 것만 이슈로 남깁니다.
+- 현재 서버(AS-IS)는 설정 파일로 WebLogic과 WebSphere만 구분합니다. JEUS, JBoss 등은 `Unknown`입니다(JBoss는 전용 타입을 쓰면 권장 서버에서는 구분합니다). WebSphere는 weblogic.xml처럼 설정 내용까지 분석하지 않고, 파일이 있다는 것만 이슈로 남깁니다.
 - `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록과 MANIFEST만 봅니다.
 - SIP Servlet(`javax.servlet.sip`, `sip.xml`)은 따로 보지 않습니다. SIP 애플리케이션은 Tomcat에서 실행되지 않지만 판정에 반영되지 않습니다.
 - 확인은 직접 만든 테스트 입력, GitHub에 공개된 WebLogic 예제 앱(oracle/weblogic-kubernetes-operator, oracle/docker-images, jeffreyawest/WInS_Demos, atricore/josso1의 예제), WebLogic 8.1, 9.2, 10.3.6 설치본에 들어 있는 예제(MedRec, examples, SIP 예제 등 웹 앱 123개), WebSphere 8.5.5, 9.0.5 설치본의 시스템 앱과 설치용 앱(관리 콘솔, DefaultApplication, UDDI 등 웹 모듈 78개)으로 했습니다. 실제 운영 중인 애플리케이션으로는 확인하지 않았습니다.
