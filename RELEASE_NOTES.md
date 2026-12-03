@@ -4,6 +4,23 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.13 (2026-12-03)
+
+이관 검수에 바로 쓸 수 있도록 URL별 접근 제한과 세션 쿠키 설정을 정리하는 버전입니다.
+
+### Added
+- 접근 제한과 세션(`Access Control and Session` 절, `access.csv`). web.xml의 `security-constraint`, `login-config`, `security-role`, `session-config`, weblogic.xml의 역할 매핑과 쿠키 설정, Spring Boot의 `server.servlet.session.cookie` 설정을 읽어, 행마다 선언 내용과 근거 파일, 이관 후 확인할 항목을 적습니다. 선언이 없으면 공개된다는 뜻이 아니라 앱이나 프록시에서 막는지 확인하라고 적습니다.
+- `CONTAINER-AUTH`: 컨테이너 인증(로그인 방식, weblogic.xml 역할 매핑)을 쓰면 Tomcat Realm에 사용자와 역할을 구성하는 이관 이슈.
+- `SEC-METHOD-GAP`: 역할 제약이 `http-method`로 일부 메서드만 막아 나머지 메서드가 제약 밖인 경우(CWE-650).
+- `SEC-SESSION-COOKIE`: 세션 쿠키의 HttpOnly나 Secure를 끈 경우(CWE-1004, CWE-614).
+
+### Changed
+- `SEC-CREDENTIAL` 조치를 운영 자격증명인지 확인, 교체와 기존 값 폐기, 설정 이전 후 WAR 재검사의 순서로 적습니다. 보고서에는 값 대신 키 이름만 남습니다.
+
+### Tested
+- `sh tests/run.sh`: 30개 사례 모두 통과. web.xml(GET만 막는 제약, FORM 로그인, HttpOnly false)과 YAML(Secure false) 사례를 추가했습니다.
+- `python3 -I tests/samples/run.py`: Jolokia(BASIC 로그인과 역할 jolokia)에 `CONTAINER-AUTH`가 새로 나오는 것 말고는 같습니다. Struts 쇼케이스의 `*.jsp` 직접 접근 차단은 이슈 없이 용도 확인으로 나옵니다.
+
 ## v0.6.12 (2026-12-03)
 
 실제 애플리케이션으로 확인하면서 찾은 오탐과 누락을 고치고, 그 샘플 확인을 저장소에서 계속 돌릴 수 있게 한 버전입니다.

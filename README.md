@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.12)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.13)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -85,6 +85,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 | `jsp.log`, `class.log` | JSP와 클래스에서 읽은 지시자, import, IP |
 | `issue.log` | 이슈 전체 목록 (종류, 근거, 파일과 줄 번호, 조치 안내) |
 | `libraries.csv` | `WEB-INF/lib`의 jar마다 식별한 Maven 좌표(그룹, 이름, 버전), 식별 방법, 심각도별 취약점 수, 권장 버전, 취약점 ID, 실제 공격이 확인된 CVE(`exploited_kev`), 지원 주기(`release_line`, 예: Spring Boot 2.2)와 지원 종료일(`end_of_life`, 끝났으면 `ended`). 다른 보안 도구에 넘길 라이브러리 목록으로도 씁니다. |
+| `access.csv` | 접근 제한과 세션 쿠키. 대상(URL, 컨테이너 인증, 역할 매핑, 세션 쿠키), 선언 내용, 근거 파일, 이관 후 확인할 항목([접근 제한과 세션](#접근-제한과-세션)) |
 | `structure.csv` | 애플리케이션 구조. 패키지와 JSP 폴더마다 파일 수, 역할(Controller, Service 등), 이관 이슈 수, 보안 이슈 수, import하는 다른 패키지([애플리케이션 구조](#애플리케이션-구조)) |
 | `findings.csv` | 이슈를 파일마다 한 행씩: 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 근거, 권장 조치. UTF-8(BOM). 수정 전후 결과를 비교하거나 PDF에서 생략된 행을 볼 때 씁니다. |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
@@ -134,6 +135,27 @@ Baseline : data/1764600000000_shop/findings.csv
 - **WebLogic이 미리 컴파일한 JSP**: `WEB-INF/classes/jsp_servlet` 아래 클래스는 JSP에서 생성된 WebLogic 전용 코드라서 Java Class 수에 넣지 않고 디컴파일하지도 않습니다. 요약 표의 `File Count : WebLogic precompiled JSP`에 개수가 나오고, 이슈 하나로 정리합니다. JSP 원본이 함께 있으면 지우면 되고, 원본 없이 이 클래스만 있으면 Tomcat에서 실행할 수 없으므로 권장 서버를 WebLogic으로 둡니다.
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
 - **설정 파일**: 애플리케이션 안의 모든 `.properties`, `.xml`, `.yml`, `.yaml` 파일에서 IP와 이슈 규칙을 찾습니다. YAML은 들여쓰기로 된 키를 이어 붙여(`app:` 아래 `partner:` 아래 `url:`은 `app.partner.url`) 그 키를 읽는 코드를 찾는 데 씁니다.
+
+#### 접근 제한과 세션
+
+누가 어떤 URL을 부를 수 있는지와 세션 쿠키 보호 설정을 PDF의 `Access Control and Session` 절과 `access.csv`에 정리합니다. 행마다 설정 파일에서 읽은 사실과, 이관 후 확인할 검수 항목(예: "일반 사용자로 POST 요청 시 거부되는지 확인")을 함께 적습니다.
+
+- **web.xml**: `security-constraint`(URL 패턴, HTTP 메서드, 필요 역할, HTTPS 요구), `login-config`(로그인 방식), `security-role`, `session-config`(세션 만료, `cookie-config`의 HttpOnly와 Secure, 추적 방식)
+- **weblogic.xml**: `security-role-assignment`(역할과 사용자, 그룹 매핑), `session-descriptor`의 `cookie-http-only`, `cookie-secure`. Tomcat에서는 쓰이지 않으므로 옮길 곳을 안내합니다.
+- **Spring Boot 설정**: `server.servlet.session.cookie.http-only`, `secure`(`application*.properties`, `.yml`). 내장 서버 설정이라 외부 Tomcat에 WAR로 배포하면 쓰이지 않는다고 안내합니다.
+
+이슈로 올리는 것:
+
+| 규칙 ID | 조건 | 조치 |
+|---|---|---|
+| `CONTAINER-AUTH` | `login-config`가 있거나 weblogic.xml에 역할 매핑이 있음 | Tomcat Realm(tomcat-users.xml, DataSourceRealm, JNDIRealm 등)에 같은 사용자와 역할을 구성하고 역할별 계정으로 로그인 확인 |
+| `SEC-METHOD-GAP` | 역할이 필요한 제약이 `http-method`로 일부 메서드만 막음(예: GET만) | 나머지 메서드(POST, PUT, DELETE 등)가 제약 밖이므로 메서드 지정을 없애거나 막는 제약을 더하고, 일반 사용자로 그 메서드를 요청해 거부되는지 확인. 근거 CWE-650 |
+| `SEC-SESSION-COOKIE` | 세션 쿠키의 HttpOnly나 Secure를 `false`로 끔 | 켜고 Set-Cookie로 확인. 근거 CWE-1004, CWE-614 |
+
+- 로그인 방식 없이 역할만 있는 제약(Struts의 `*.jsp`에 아무도 갖지 않는 역할을 걸어 직접 접근을 막는 경우 등)은 이슈로 올리지 않고 용도를 확인하라고 적습니다.
+- 접근 제한 선언이 없으면 "선언 없음"으로 적고, 공개된다는 뜻이 아니라 Spring Security, Shiro, 필터, 앱 코드, 앞단 프록시에서 막는지 확인하라고 적습니다. Spring Security와 Shiro 설정 자체는 아직 읽지 않습니다.
+- HttpOnly, Secure 선언이 없으면 Tomcat 기본값(HttpOnly 켜짐, Secure는 HTTPS로 받은 요청일 때만)과, TLS를 프록시에서 끝낼 때 필요한 설정을 적습니다.
+- XML은 DTD나 외부 엔티티를 받지 않고 읽습니다.
 
 #### 애플리케이션 구조
 
