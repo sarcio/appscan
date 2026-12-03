@@ -4,6 +4,23 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.11 (2026-12-03)
+
+Tomcat 판정을 더 정확하게 하고, 대상 Tomcat 버전과 Java 버전을 알려 주는 버전입니다. YAML 설정도 읽습니다.
+
+### Added
+- 대상 Tomcat 버전과 최소 Java 버전. `javax.*`면 Tomcat 9.0, `jakarta.*`면 10.1 이상(Servlet 6.1이면 11.0), 둘을 함께 쓰면 "혼용"으로 알립니다. import가 없으면 web.xml 버전과 Spring Boot, Spring Framework 버전을 봅니다. 최소 Java는 앱 클래스 파일 버전과 프레임워크, Tomcat의 요구 중 높은 것입니다. PDF 표지의 "버전과 근거" 행, 판정 문단, `summary.log`의 `TO-BE Tomcat Version`, `Minimum Java`.
+- YAML 설정(`.yml`, `.yaml`). 외부 주소, IP, 비밀번호, 이슈 규칙을 찾고, 들여쓰기로 된 키를 이어 붙여(`app.partner.url`) 그 키를 읽는 코드를 찾습니다.
+
+### Changed
+- `jakarta.*` import(`jakarta.persistence`, `jakarta.ejb` 등)도 Java EE 기능으로 인식합니다. 전에는 Jakarta EE 앱의 EJB, JPA 사용을 놓쳤습니다.
+- JPA, JAX-RS, JAX-WS, JTA, JMS를 써도 구현체(Hibernate, Jersey, CXF, Atomikos, Spring 트랜잭션, ActiveMQ 클라이언트 등)를 `WEB-INF/lib`에 넣었으면 Tomcat 불가로 보지 않습니다. 전에는 import만으로 `Java EE Compliant`로 판정했습니다. EJB는 그대로 Tomcat 불가입니다. 권장 서버 판정이 바뀔 수 있습니다.
+
+### Tested
+- `sh tests/run.sh`: 28개 사례 모두 통과. YAML 키 추적과 판정 사례(JPA 구현체 유무, javax와 jakarta, Tomcat 버전)를 추가했습니다.
+- Spring Boot WAR 6개: 권장 서버는 모두 Apache Tomcat 그대로이고, Tomcat 9.0, Java 8 이상으로 나옵니다.
+- WebLogic 예제와 WebSphere 앱 샘플은 이번 버전으로 다시 돌리지 않았습니다. 판정 규칙이 바뀌었으므로 다음에 다시 확인합니다.
+
 ## v0.6.10 (2026-12-03)
 
 취약점 데이터를 jar 밖에서 바꿀 수 있게 하고, Spring Boot 앱에서 나오던 오탐을 정리한 버전입니다.

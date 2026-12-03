@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.10)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.11)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -78,7 +78,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 
 | 파일 | 내용 |
 |---|---|
-| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지에 결론 한 장(권장 서버와 근거, 먼저 처리할 항목 3개, 실제 공격이 확인된 취약점, 취약한 라이브러리, 지원 종료 버전, 이슈 수, 분석 범위, 분석 일시와 appscan 버전과 데이터 기준일), 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세 표(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나눕니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다. 같은 유형에서 조치가 바로 위와 같으면 "위와 같음"으로 줄이고, 표가 다음 페이지로 넘어가면 유형과 조치를 다시 적습니다(`findings.csv`에는 행마다 있습니다) |
+| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지에 결론 한 장(권장 서버와 근거, 대상 Tomcat 버전과 최소 Java 버전, 먼저 처리할 항목 3개, 실제 공격이 확인된 취약점, 취약한 라이브러리, 지원 종료 버전, 이슈 수, 분석 범위, 분석 일시와 appscan 버전과 데이터 기준일), 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세 표(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나눕니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다. 같은 유형에서 조치가 바로 위와 같으면 "위와 같음"으로 줄이고, 표가 다음 페이지로 넘어가면 유형과 조치를 다시 적습니다(`findings.csv`에는 행마다 있습니다) |
 | `summary.log` | 요약 표 (텍스트) |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 내용 |
@@ -133,7 +133,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - **클래스**: procyon으로 디컴파일한 뒤 import한 클래스와 IP를 JSP와 같은 방식으로 찾고, 이슈 규칙을 적용. 디렉터리와 war는 같은 설정으로 디컴파일하므로 같은 앱이면 같은 결과가 나옵니다. 내부 클래스는 바깥 클래스의 소스에 포함되므로 따로 세지 않습니다.
 - **WebLogic이 미리 컴파일한 JSP**: `WEB-INF/classes/jsp_servlet` 아래 클래스는 JSP에서 생성된 WebLogic 전용 코드라서 Java Class 수에 넣지 않고 디컴파일하지도 않습니다. 요약 표의 `File Count : WebLogic precompiled JSP`에 개수가 나오고, 이슈 하나로 정리합니다. JSP 원본이 함께 있으면 지우면 되고, 원본 없이 이 클래스만 있으면 Tomcat에서 실행할 수 없으므로 권장 서버를 WebLogic으로 둡니다.
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
-- **프로퍼티와 XML 설정**: 애플리케이션 안의 모든 `.properties`, `.xml` 파일에서 IP와 이슈 규칙을 찾습니다.
+- **설정 파일**: 애플리케이션 안의 모든 `.properties`, `.xml`, `.yml`, `.yaml` 파일에서 IP와 이슈 규칙을 찾습니다. YAML은 들여쓰기로 된 키를 이어 붙여(`app:` 아래 `partner:` 아래 `url:`은 `app.partner.url`) 그 키를 읽는 코드를 찾는 데 씁니다.
 
 #### 애플리케이션 구조
 
@@ -294,8 +294,15 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 
 1. WebLogic 전용 타입을 import하거나 WebLogic 전용 어노테이션을 쓰거나, JSP가 원본 없이 WebLogic이 컴파일한 클래스로만 있으면 "WebLogic". 코드를 고치기 전에는 다른 서버에서 실행되지 않기 때문입니다. WebSphere 전용 타입이면 "WebSphere", JBoss 전용 타입이면 "JBoss"
 2. WebLogic이고 세션 저장소가 `replicated_if_clustered`면 Tomcat 불가(세션 클러스터 필요)
-3. web.xml에 `ejb-local-ref`가 있거나, `javax.ejb`, JMS, JPA, JTA, JWS, JAX-RS를 import하는 코드가 하나라도 있으면 Tomcat 불가
-4. 그 외에는 Tomcat 가능. 다만 코드 수정이 필요하거나 식별하지 못한 요소 때문에 안 될 수도 있다는 문구가 붙습니다.
+3. web.xml에 `ejb-local-ref`가 있거나 EJB API를 import하면 Tomcat 불가(Tomcat에는 EJB 컨테이너가 없음)
+4. JPA, JAX-RS, JAX-WS, JTA, JMS API를 import하면, 그 구현체가 `WEB-INF/lib`에 없을 때만 Tomcat 불가. 구현체를 앱에 넣어 두었으면 Tomcat에서도 동작하므로 막지 않습니다. 보는 구현체: JPA는 Hibernate, EclipseLink, OpenJPA, DataNucleus, JAX-RS는 Jersey, RESTEasy, CXF, Wink, JAX-WS는 CXF, Metro, Axis2, JTA는 Atomikos, Narayana, Bitronix, JOTM, Spring 트랜잭션(`spring-tx`), JMS는 ActiveMQ, Artemis, IBM MQ, TIBCO, Qpid 클라이언트
+5. 그 외에는 Tomcat 가능. "분석한 범위에서 배포를 막는 요소를 찾지 못했다"고 적고, 코드 수정이 필요하거나 식별하지 못한 요소 때문에 안 될 수도 있다는 문구가 붙습니다.
+
+Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으로 봅니다. 어느 쪽을 쓰는지로 대상 Tomcat 버전도 정합니다.
+
+- `javax.*`를 쓰면 Tomcat 9.0, `jakarta.*`를 쓰면 Tomcat 10.1 이상, web.xml이 Servlet 6.1이면 Tomcat 11.0입니다. 둘을 함께 쓰면 "혼용"으로 표시하고 한쪽으로 통일하라고 안내합니다. import가 없으면 web.xml 버전과 Spring Boot(2는 javax, 3은 jakarta), Spring Framework(5는 javax, 6은 jakarta) 버전을 봅니다. `javax`에서 10.1 이상으로 가려면 코드를 `jakarta`로 바꾸거나 Apache Tomcat Migration Tool for Jakarta EE로 변환해야 합니다.
+- 최소 Java 버전은 앱 클래스 파일 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17)나 Tomcat(10.1은 Java 11, 11.0은 Java 17)의 요구가 더 높으면 그쪽을 따릅니다.
+- PDF 표지의 "버전과 근거" 행에 대상 Tomcat 버전, 최소 Java 버전, 각각의 근거, 배포를 막는 기능, 구현체 때문에 괜찮은 기능을 적습니다. `summary.log`에는 `TO-BE Tomcat Version`과 `Minimum Java`가 나옵니다.
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
 
