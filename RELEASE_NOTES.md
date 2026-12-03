@@ -4,6 +4,25 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.14 (2026-12-03)
+
+접근 제한 표를 Spring Security와 Shiro 설정까지 넓힌 버전입니다.
+
+### Added
+- Spring Security: XML의 `<intercept-url>`, `<http security="none">`, Java 설정의 `antMatchers`, `requestMatchers` 등과 `permitAll`, `authenticated`, `hasRole` 규칙(디컴파일한 클래스와 줄을 근거로), `@PreAuthorize`, `@Secured`, `@RolesAllowed` 메소드 보안의 개수와 예시를 접근 제한 표에 넣습니다.
+- Shiro INI(`.ini`를 설정 파일로 읽음): `[urls]` 규칙을 줄마다 표에 넣고, `[users]`에 비밀번호가 적힌 계정을 `SEC-CREDENTIAL`로 잡습니다.
+- `cipherKey`, `encryptionKey` 같은 암호화 키 설정도 하드코딩된 비밀로 잡고 보고서에서 가립니다(Shiro의 rememberMe 키가 알려지면 원격 코드 실행으로 이어지는 CVE-2016-4437 유형).
+- 접근 제한 표는 파일과 줄 순서를 지킵니다. Shiro와 Spring Security는 처음 맞는 규칙 하나만 적용하기 때문입니다.
+
+### Fixed
+- 디렉터리 입력에서 `Application Structure`(패키지와 클래스 트리)가 비던 문제(v0.6.10부터). 디렉터리 입력은 클래스마다 디컴파일한 소스를 스캔 뒤 지우는데, 구조를 스캔이 끝난 뒤 소스에서 만들었습니다. 이제 클래스를 스캔할 때 정보를 모읍니다. WAR 입력은 영향이 없었습니다.
+- 서명된 jar의 매니페스트가 서명 뒤에 바뀐 경우(제품 벤더가 다시 묶은 jar, WebSphere의 `iehs.war`) `SecurityException`으로 분석 전체가 끝나던 문제(v0.6.12부터, 라이브러리의 Java 버전을 읽으려고 클래스를 열면서 생김). 이제 서명을 검증하지 않고 읽습니다.
+
+### Tested
+- `sh tests/run.sh`: 33개 사례 모두 통과. 서명이 깨진 jar 사례를 추가했습니다(v0.6.14 수정 전 jar로는 실패). Shiro, Spring Security XML과 Java 설정 사례, 디렉터리와 WAR의 구조 표가 같은지 확인하는 사례를 추가했습니다(v0.6.13으로는 디렉터리 구조 사례가 실패).
+- `python3 -I tests/samples/run.py`: Shiro 샘플에서 `[urls]` 규칙 4개가 표에 나오고, `cipherKey`와 `[users]` 계정 5개가 `SEC-CREDENTIAL`로 새로 나오는 것 말고는 같습니다.
+- test_was 전수 테스트: 회귀 입력 23개, WebLogic 예제 123개, WebSphere 앱 78개의 권장 서버가 v0.6.9와 모두 같습니다. test_was Tomcat 9에 legacyshop과 modernshop을 배포해 주소 7개가 모두 200으로 응답했습니다.
+
 ## v0.6.13 (2026-12-03)
 
 이관 검수에 바로 쓸 수 있도록 URL별 접근 제한과 세션 쿠키 설정을 정리하는 버전입니다.

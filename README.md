@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.13)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.14)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -134,7 +134,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - **클래스**: procyon으로 디컴파일한 뒤 import한 클래스와 IP를 JSP와 같은 방식으로 찾고, 이슈 규칙을 적용. 디렉터리와 war는 같은 설정으로 디컴파일하므로 같은 앱이면 같은 결과가 나옵니다. 내부 클래스는 바깥 클래스의 소스에 포함되므로 따로 세지 않습니다.
 - **WebLogic이 미리 컴파일한 JSP**: `WEB-INF/classes/jsp_servlet` 아래 클래스는 JSP에서 생성된 WebLogic 전용 코드라서 Java Class 수에 넣지 않고 디컴파일하지도 않습니다. 요약 표의 `File Count : WebLogic precompiled JSP`에 개수가 나오고, 이슈 하나로 정리합니다. JSP 원본이 함께 있으면 지우면 되고, 원본 없이 이 클래스만 있으면 Tomcat에서 실행할 수 없으므로 권장 서버를 WebLogic으로 둡니다.
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
-- **설정 파일**: 애플리케이션 안의 모든 `.properties`, `.xml`, `.yml`, `.yaml` 파일에서 IP와 이슈 규칙을 찾습니다. YAML은 들여쓰기로 된 키를 이어 붙여(`app:` 아래 `partner:` 아래 `url:`은 `app.partner.url`) 그 키를 읽는 코드를 찾는 데 씁니다.
+- **설정 파일**: 애플리케이션 안의 모든 `.properties`, `.xml`, `.yml`, `.yaml`, `.ini` 파일에서 IP와 이슈 규칙을 찾습니다. YAML은 들여쓰기로 된 키를 이어 붙여(`app:` 아래 `partner:` 아래 `url:`은 `app.partner.url`) 그 키를 읽는 코드를 찾는 데 씁니다.
 
 #### 접근 제한과 세션
 
@@ -143,6 +143,12 @@ Baseline : data/1764600000000_shop/findings.csv
 - **web.xml**: `security-constraint`(URL 패턴, HTTP 메서드, 필요 역할, HTTPS 요구), `login-config`(로그인 방식), `security-role`, `session-config`(세션 만료, `cookie-config`의 HttpOnly와 Secure, 추적 방식)
 - **weblogic.xml**: `security-role-assignment`(역할과 사용자, 그룹 매핑), `session-descriptor`의 `cookie-http-only`, `cookie-secure`. Tomcat에서는 쓰이지 않으므로 옮길 곳을 안내합니다.
 - **Spring Boot 설정**: `server.servlet.session.cookie.http-only`, `secure`(`application*.properties`, `.yml`). 내장 서버 설정이라 외부 Tomcat에 WAR로 배포하면 쓰이지 않는다고 안내합니다.
+- **Spring Security XML**: `<intercept-url pattern access method>`, `<http pattern security="none">`(보안 필터를 거치지 않는 URL)
+- **Spring Security Java 설정**: 디컴파일한 클래스의 `antMatchers`, `mvcMatchers`, `requestMatchers`, `regexMatchers`, `anyRequest()` 뒤의 `permitAll`, `authenticated`, `hasRole` 등. 코드에서 읽은 그대로이며 클래스와 줄을 근거로 적습니다.
+- **메소드 보안**: `@PreAuthorize`, `@PostAuthorize`, `@Secured`, `@RolesAllowed`의 개수와 예시
+- **Shiro INI**(`.ini`): `[urls]`의 규칙(`anon`, `authc`, `roles[...]`, `perms[...]`, `ssl`, `logout` 등)을 줄마다 한 행으로 적습니다. `[users]`에 비밀번호가 적힌 계정은 `SEC-CREDENTIAL`로, `rememberMeManager.cipherKey` 같은 암호화 키도 하드코딩된 비밀로 잡습니다.
+
+Shiro와 Spring Security는 위에서부터 처음 맞는 규칙 하나만 적용하므로, 표는 파일과 줄 순서를 지키고 "순서도 그대로인지 확인"을 검수 항목에 넣습니다.
 
 이슈로 올리는 것:
 
@@ -153,7 +159,7 @@ Baseline : data/1764600000000_shop/findings.csv
 | `SEC-SESSION-COOKIE` | 세션 쿠키의 HttpOnly나 Secure를 `false`로 끔 | 켜고 Set-Cookie로 확인. 근거 CWE-1004, CWE-614 |
 
 - 로그인 방식 없이 역할만 있는 제약(Struts의 `*.jsp`에 아무도 갖지 않는 역할을 걸어 직접 접근을 막는 경우 등)은 이슈로 올리지 않고 용도를 확인하라고 적습니다.
-- 접근 제한 선언이 없으면 "선언 없음"으로 적고, 공개된다는 뜻이 아니라 Spring Security, Shiro, 필터, 앱 코드, 앞단 프록시에서 막는지 확인하라고 적습니다. Spring Security와 Shiro 설정 자체는 아직 읽지 않습니다.
+- 위 어디에서도 접근 제한을 찾지 못하면 "찾지 못함"으로 적고, 공개된다는 뜻이 아니라 다른 보안 라이브러리, 필터, 앱 코드, 앞단 프록시에서 막는지 확인하라고 적습니다.
 - HttpOnly, Secure 선언이 없으면 Tomcat 기본값(HttpOnly 켜짐, Secure는 HTTPS로 받은 요청일 때만)과, TLS를 프록시에서 끝낼 때 필요한 설정을 적습니다.
 - XML은 DTD나 외부 엔티티를 받지 않고 읽습니다.
 
