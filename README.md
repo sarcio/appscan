@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.8)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.9)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -22,6 +22,7 @@ WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다
 - WAR 파일이나 배포 디렉터리를 읽어 WAS 이관 시 확인할 항목을 정리합니다.
 - 클래스 파일을 디컴파일해 소스 코드 없이 분석할 수 있습니다.
 - EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic과 WebSphere 전용 기능을 찾습니다.
+- 라이브러리의 알려진 취약점(오프라인 대조)과 코드, 설정의 보안 취약 패턴을 함께 찾습니다. 별도 보안 도구가 없어도 쓸 수 있습니다.
 - 이슈마다 규칙 ID, 위치, 권장 조치를 `findings.csv`로 내보내고, `--baseline`으로 이전 결과와 비교해 해소, 잔존, 신규 항목을 보여 줍니다.
 - 한글 폰트를 포함한 PDF 보고서와 텍스트 로그를 생성합니다.
 - 필요한 라이브러리와 한글 폰트를 포함한 단일 JAR 파일로 실행합니다.
@@ -81,6 +82,7 @@ java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findi
 | `webxml.log` | web.xml 요소별 내용 |
 | `jsp.log`, `class.log` | JSP와 클래스에서 읽은 지시자, import, IP |
 | `issue.log` | 이슈 전체 목록 (종류, 근거, 파일과 줄 번호, 조치 안내) |
+| `libraries.csv` | `WEB-INF/lib`의 jar마다 식별한 Maven 좌표(그룹, 이름, 버전), 식별 방법, 심각도별 취약점 수, 권장 버전, 취약점 ID. 다른 보안 도구에 넘길 라이브러리 목록으로도 씁니다. |
 | `findings.csv` | 이슈를 파일마다 한 행씩: 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 근거, 권장 조치. UTF-8(BOM). 수정 전후 결과를 비교하거나 PDF에서 생략된 행을 볼 때 씁니다. |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 | `baseline.csv` | `--baseline`을 준 경우만. 항목마다 상태(resolved, remaining, new, unverified), 규칙 ID, 유형, 파일, 이번 줄 번호, 이전 줄 번호, 근거, 권장 조치 |
@@ -175,6 +177,33 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 정해진 형태만 바꾸므로, 다른 이름의 변수에 든 비밀번호는 그대로 남을 수 있습니다. 보고서를 밖으로 보내기 전에 확인하십시오.
 
+#### 보안 점검
+
+보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 두 가지를 봅니다. 결과는 PDF의 `Security` 절과 첫 장 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
+
+**라이브러리 취약점.** jar 안에 넣어 둔 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식, 이 버전은 2026-12-03 기준 7,130건)와 오프라인으로 대조합니다. 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
+
+- jar의 `META-INF/maven/.../pom.properties`에서 정확한 좌표를 읽습니다. 여러 라이브러리를 합친(shaded) jar는 들어 있는 것을 모두 봅니다.
+- `pom.properties`가 없으면 파일 이름(`commons-collections-3.2.1.jar`, `name_1.2.3.jar`)으로, 이름에 버전이 없으면 MANIFEST의 버전으로 식별합니다. OSGi 번들 이름(`org.springframework.web-3.0.5.RELEASE.jar`는 `org.springframework:spring-web`)과 WebLogic이 다시 묶은 jar(`com.bea.core.apache.log4j_1.2.13.jar`는 `log4j:log4j`)도 알아봅니다. 이름만으로는 틀릴 수 있어서 데이터에 있는 이름으로만 정하고, 권장 조치에 "실제 라이브러리와 버전이 맞는지 먼저 확인"을 붙입니다. `libraries.csv`의 `note`에 식별하지 못한 이유(이름에 버전 없음, 이 이름의 권고 없음, 여러 그룹에 같은 이름)가 나옵니다.
+- CRITICAL과 HIGH는 취약점마다 한 행, MODERATE와 LOW는 jar마다 한 행으로 묶습니다.
+- 권장 버전은 수정 버전을 따라 올라가며 데이터 기준 알려진 취약점이 더 없는 가장 낮은 버전입니다. 수정 버전이 없는 취약점이 남으면 그렇다고 적습니다.
+- 데이터는 릴리스할 때마다 새로 받습니다. 그 뒤에 공개된 취약점은 다음 버전에서 반영됩니다.
+
+**코드와 설정의 취약 패턴.** 한 줄만 보고 판단할 수 있는 것으로 좁혀 오탐을 줄였습니다. 요청 값이 그 줄까지 실제로 오는지는 추적하지 않으므로 확정된 취약점이 아니라 검토할 위치입니다.
+
+| 규칙 ID | 찾는 것 |
+|---|---|
+| `SEC-CREDENTIAL` | 하드코딩된 비밀번호, 토큰, 키(마스킹과 같은 기준). 코드에서는 문자열 값만 봅니다(`password = request.getParameter(...)`는 제외). `${...}`, `ENC(...)` 같은 자리표시자, 공백이나 `\u` 이스케이프가 든 화면 문구, 다국어 메시지 파일(`_ko`, `_ja` 같은 로캘 접미사나 이름에 resources, messages, labels가 든 `.properties`)은 제외 |
+| `SEC-SQL-CONCAT` | SQL 문자열에 변수를 이어 붙인 줄 (`"SELECT ... WHERE id = '" + id`). `?`를 쓰는 SQL은 해당하지 않습니다 |
+| `SEC-XSS` | JSP가 요청 값을 이스케이프 없이 출력하는 줄 (`<%= request.getParameter(...) %>`, `out.print(request.getParameter(...))`, 템플릿의 `${param.x}`). `<c:out>`, `fn:escapeXml`은 제외 |
+| `SEC-DESERIALIZATION` | `new ObjectInputStream(`, `new XMLDecoder(`, XStream `fromXML(` |
+| `SEC-COMMAND` | `Runtime.getRuntime().exec(`, `new ProcessBuilder(` |
+| `SEC-WEAK-CRYPTO` | MD5, SHA-1 해시, DES, 3DES, RC2, RC4, Blowfish, ECB 모드, 모드 없는 `"AES"` |
+| `SEC-TLS-VERIFY` | `ALLOW_ALL_HOSTNAME_VERIFIER`, `NoopHostnameVerifier`, `TrustAllStrategy`, `TrustSelfSignedStrategy` |
+| `SEC-DIR-LISTING` | weblogic.xml `index-directory-enabled` true, WebSphere `enable-directory-browsing`, `directoryBrowsingEnabled` true |
+
+주석 줄은 보지 않습니다. SQL 인젝션이나 XSS를 데이터 흐름까지 따라가는 분석, 인증과 권한 설정 점검, 서버 설정 점검은 하지 않습니다.
+
 #### Tomcat 배포 가능 여부
 
 보고서는 권장 서버를 "Apache Tomcat", "Java EE Compliant", "WebLogic", "WebSphere", "JBoss" 중 하나로 정합니다. 현재 서버(AS-IS)는 설정 파일로 정하지만, 권장 서버는 코드가 실제로 쓰는 서버 전용 API와 Java EE 기능으로 정합니다. 그래서 weblogic.xml만 있고 WebLogic API를 쓰지 않는 앱은 현재 서버가 WebLogic이어도 권장 서버가 Tomcat일 수 있고, 이때 weblogic.xml의 설정은 이슈로 남아 옮길 작업이 됩니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다. Tomcat으로 판정될 상황인데 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면 "Review Needed"로 둡니다. Tomcat 판정은 Java EE 사용 흔적이 없다는 데 근거하므로, 클래스가 빠지면 그 근거가 성립하지 않기 때문입니다.
@@ -190,7 +219,8 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 - 코드를 파싱하지 않고 줄 단위 문자열로 찾기 때문에 오탐과 미탐이 있을 수 있습니다. 이슈 목록은 검토할 위치를 찾는 용도로 사용합니다.
 - 현재 서버(AS-IS)는 설정 파일로 WebLogic과 WebSphere만 구분합니다. JEUS, JBoss 등은 `Unknown`입니다(JBoss는 전용 타입을 쓰면 권장 서버에서는 구분합니다). WebSphere는 weblogic.xml처럼 설정 내용까지 분석하지 않고, 파일이 있다는 것만 이슈로 남깁니다.
-- `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록과 MANIFEST만 봅니다.
+- `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록, MANIFEST, `pom.properties`만 봅니다. 라이브러리 취약점은 버전으로만 판단하므로 그 취약한 기능을 실제로 쓰는지는 알 수 없습니다.
+- 보안 점검은 정해진 패턴과 공개된 취약점만 찾습니다. 아무것도 나오지 않았다고 안전하다는 뜻은 아닙니다. 사내 라이브러리처럼 식별하지 못한 jar는 대조하지 않습니다.
 - SIP Servlet(`javax.servlet.sip`, `sip.xml`)은 따로 보지 않습니다. SIP 애플리케이션은 Tomcat에서 실행되지 않지만 판정에 반영되지 않습니다.
 - 확인은 직접 만든 테스트 입력, GitHub에 공개된 WebLogic 예제 앱(oracle/weblogic-kubernetes-operator, oracle/docker-images, jeffreyawest/WInS_Demos, atricore/josso1의 예제), WebLogic 8.1, 9.2, 10.3.6 설치본에 들어 있는 예제(MedRec, examples, SIP 예제 등 웹 앱 123개), WebSphere 8.5.5, 9.0.5 설치본의 시스템 앱과 설치용 앱(관리 콘솔, DefaultApplication, UDDI 등 웹 모듈 78개)으로 했습니다. 실제 운영 중인 애플리케이션으로는 확인하지 않았습니다.
 

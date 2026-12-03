@@ -10,6 +10,7 @@ appscan은 Apache License 2.0(`LICENSE`)으로 배포됩니다. 아래 구성 �
 | Procyon | 0.6.0 | 클래스 파일 디컴파일 | Apache 2.0 | `lib/procyon-core-0.6.0.jar`, `lib/procyon-compilertools-0.6.0.jar` |
 | SLF4J | 1.7.25 | 로깅 (Procyon 의존) | MIT | `lib/slf4j-api-1.7.25.jar`, `lib/slf4j-nop-1.7.25.jar` |
 | Noto Sans KR | Regular, 부분 추출본 | PDF에 임베딩하는 한글 폰트 | SIL OFL 1.1 | `src/main/java/io/sarc/appscan/result/NotoSansKR-Regular.ttf` |
+| GitHub Advisory Database (OSV 형식) | 2026-12-03 스냅샷 | 라이브러리 취약점 대조 | CC-BY 4.0 | `src/main/java/io/sarc/appscan/security/vulndb.tsv.gz` |
 
 라이선스 전문은 `licenses/` 폴더에 있습니다: `Apache-2.0.txt`, `slf4j-MIT.txt`, `OFL-NotoSansKR.txt`.
 
@@ -24,6 +25,12 @@ Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Sour
 - KS X 1001의 한자와 기호
 
 가변 축, 힌팅, 레이아웃 테이블(GSUB, GPOS 등)은 제거했습니다. 이 폰트는 단독으로 판매하지 않습니다.
+
+## GitHub Advisory Database
+
+라이브러리 취약점 대조에 쓰는 `vulndb.tsv.gz`는 GitHub Advisory Database(https://github.com/github/advisory-database)의 Maven 권고를 OSV(https://osv.dev)가 배포하는 형식(https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip)으로 받아 가공한 것입니다. Copyright GitHub, Inc. Creative Commons Attribution 4.0 International(CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)로 배포됩니다.
+
+바꾼 점: 철회된 권고를 빼고, 권고마다 ID, CVE, 심각도, Maven 좌표, 영향 버전 범위, 요약 160자만 남겨 한 줄씩 적었습니다. 만드는 방법은 소스 저장소의 `tools/update-vulndb.py`에 있습니다.
 
 ## Apache PDFBox 고지문
 
