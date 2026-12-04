@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.14)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.15)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -57,7 +57,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 | `--skip:classdecompile` | 클래스 파일 디컴파일 생략 |
 | `--skip:nio` | NIO 대신 `java.io`로 파일 목록 읽기 |
 | `--skip:jspworking` | 이름이 `__`로 시작하는 클래스 파일 제외 (디렉터리와 war 모두) |
-| `--baseline <findings.csv>` | 이전 실행의 `findings.csv`와 비교해 `baseline.csv`를 만들고 PDF 첫 장에 규칙별 표를 넣음 ([이전 결과와 비교](#이전-결과와-비교)) |
+| `--baseline <findings.csv>` | 이전 실행의 `findings.csv`와 비교해 `baseline.csv`를 만들고 PDF 결론 페이지과 이슈 상세에 해소, 잔존, 신규, 미확인을 표시 ([이전 결과와 비교](#이전-결과와-비교)) |
 | `--vulndb <all.zip 또는 폴더>` | 내장 데이터 대신 OSV가 배포하는 취약점 데이터로 라이브러리를 대조 ([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)) |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
@@ -78,7 +78,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 
 | 파일 | 내용 |
 |---|---|
-| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지에 결론 한 장(권장 서버와 근거, 대상 Tomcat 버전과 최소 Java 버전, 먼저 처리할 항목 3개, 실제 공격이 확인된 취약점, 취약한 라이브러리, 지원 종료 버전, 이슈 수, 분석 범위, 분석 일시와 appscan 버전과 데이터 기준일), 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세 표(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나눕니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다. 같은 유형에서 조치가 바로 위와 같으면 "위와 같음"으로 줄이고, 표가 다음 페이지로 넘어가면 유형과 조치를 다시 적습니다(`findings.csv`에는 행마다 있습니다) |
+| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지(앱 이름, 보고서 제목, 분석 일시와 데이터 기준일) 다음 [결론 페이지](#pdf-결론-페이지와-이슈-상세)에 결론 한 줄과 근거, 판정 범위, 숫자 네 개(이관 검토, 코드와 설정 보안 검토, 취약한 라이브러리, 분석 실패), 먼저 할 일, 먼저 열어볼 파일(상세 위치로 가는 링크). 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나누고, 규칙마다 조치를 한 번 적은 뒤 위치(파일:줄)와 근거를 파일 순서로 나열합니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다(`findings.csv`에는 행마다 조치까지 있습니다) |
 | `summary.log` | 요약 표 (텍스트) |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 내용 |
@@ -90,6 +90,21 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 | `findings.csv` | 이슈를 파일마다 한 행씩: 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 근거, 권장 조치. UTF-8(BOM). 수정 전후 결과를 비교하거나 PDF에서 생략된 행을 볼 때 씁니다. |
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 | `baseline.csv` | `--baseline`을 준 경우만. 항목마다 상태(resolved, remaining, new, unverified), 규칙 ID, 유형, 파일, 이번 줄 번호, 이전 줄 번호, 근거, 권장 조치 |
+
+### PDF 결론 페이지와 이슈 상세
+
+표지 다음 장인 결론 페이지("결론과 먼저 할 일")만 읽어도 권장 환경을 알고 먼저 열어볼 파일 하나를 고를 수 있게 구성합니다. 위에서 아래로 다음 순서입니다.
+
+1. 결론 한 줄. 예: "Tomcat 9.0 배포를 막는 요소를 찾지 못했습니다". Tomcat이 아닌 판정은 주황색입니다(예: "WebLogic 전용 API를 써서 지금 코드로는 Tomcat에 배포할 수 없습니다").
+2. 권장 서버와 최소 Java 버전, 각각의 근거(web.xml 버전, javax와 jakarta, 클래스와 라이브러리의 컴파일 버전 등), 배포를 막는 기능.
+3. 판정 범위. 모두 분석했으면 분석한 클래스, JSP, 설정 파일 수를 적고, 생략하거나 실패한 파일이 있으면 "확인 필요"와 그 수를 주황색으로 적습니다. 판정은 문제를 찾지 못했다는 데 근거하므로, 분석하지 못한 파일이 있으면 그만큼 약해집니다.
+4. 숫자 네 개: 이관 검토, 코드와 설정 보안 검토, 취약한 라이브러리(실제 공격 확인 수, 지원 종료 수), 분석 실패. 검토할 것이 있으면 주황 막대와 "검토 필요"를 글로도 적어 흑백 인쇄에서도 뜻이 남습니다.
+5. `--baseline`을 준 경우 이전 결과와 비교(해소, 잔존, 신규, 미확인).
+6. 먼저 할 일 3개. 같은 규칙은 한 작업으로 묶어 건수와 파일을 적습니다. 예: "자격증명 하드코딩 의심 5 건(파일 4 개), 요청값 출력 3 건(search.jsp)".
+7. 먼저 열어볼 파일. 이관과 보안에서 검토 항목이 많이 모인 파일 3개씩(`--baseline`이면 2개씩)과 건수, 규칙별 내역, 상세 쪽 번호. 행을 누르면 이슈 상세에서 그 파일이 처음 나오는 곳으로 이동합니다.
+8. 맨 아래에 분석 일시, appscan 버전, 취약점, KEV, 지원 종료 데이터의 기준일.
+
+이슈 상세는 규칙마다 제목(예: "요청값 출력 3 건")과 조치를 한 번 적고, 그 아래 표에 위치(파일:줄)와 근거를 파일과 줄 순서로 나열합니다. 같은 파일의 두 번째 위치부터는 줄 번호(`:19`)만 적고, 표가 다음 페이지로 넘어가면 파일 경로를 다시 적습니다. http와 https처럼 유형이 나뉘어도 규칙이 같으면 한 묶음입니다. 보안 규칙은 근거(CWE, OWASP)를 조치 위에 따로 적습니다.
 
 ### 이전 결과와 비교
 
@@ -109,15 +124,17 @@ Baseline : data/1764600000000_shop/findings.csv
 - `remaining`(잔존): 이전에도 이번에도 있는 항목입니다.
 - `new`(신규): 이번에 새로 생긴 항목입니다.
 - `unverified`(미확인): 이전에 있었지만 이번 실행이 그 파일을 분석하지 못해 해소 여부를 알 수 없는 항목입니다. `--skip:classdecompile`로 클래스를 건너뛰었거나 디컴파일에 실패한 클래스가 있으면 클래스 항목이, 읽지 못한 JSP나 설정 파일, 분석하지 못한 web.xml이나 weblogic.xml, `--skip:jspworking`으로 뺀 파일의 항목이 여기에 들어갑니다. 분석을 생략한 것이 해소로 보이지 않게 하기 위해서입니다.
-- PDF 첫 장에는 규칙별 해소, 잔존, 신규, 미확인 수를 표로 넣습니다. 비교는 종료 코드에 영향을 주지 않습니다.
+- PDF 결론 페이지에 해소, 잔존, 신규, 미확인 수가 나오고, 신규가 있으면 "먼저 할 일" 맨 앞(실제 공격 확인 취약점 다음)에 규칙별로 들어갑니다. 미확인이 있으면 줄어든 건수를 해소로 읽지 말라는 안내가 붙습니다.
+- 이슈 상세의 규칙 제목에 그 규칙의 이전 대비 수가, 표의 "이전 대비" 열에 행마다 신규나 잔존이 나옵니다(신규와 미확인은 주황색). 이번에 하나도 남지 않은 규칙은 절 끝 "이번 실행에서 사라진 규칙"에 나옵니다. 판정 페이지에는 규칙별 표가 있습니다.
+- 비교는 종료 코드에 영향을 주지 않습니다.
 - 근거 문장은 버전마다 달라질 수 있으므로 같은 버전의 appscan으로 만든 `findings.csv`와 비교하는 것이 정확합니다.
 
 ### 분석 상태
 
-요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 첫 장에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
+요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 결론 페이지에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
 
 - JSP나 설정 파일(`.properties`, `.xml`)을 읽지 못하면(권한 없음 등) 그 파일만 건너뛰고 나머지는 분석합니다. 경로와 사유를 `[Incomplete]`에 남기고 종료 코드 3으로 끝납니다. 요약 표의 `JSP : Failed`, `Configuration : Failed`에 개수가 나옵니다.
-- PDF 첫 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 MANIFEST까지만)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
+- PDF 결론 페이지 다음 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 이름, MANIFEST, pom.properties와 클래스 몇 개의 Java 버전까지)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
 - 클래스 파일을 디컴파일하지 못하면 그 개수를 표시합니다. 그 클래스의 import와 IP는 집계에서 빠집니다.
 - web.xml이 없는 경우(Servlet 3.0 이상에서는 정상일 수 있음)와 `--skip:classdecompile`로 디컴파일을 건너뛴 경우는 실패가 아니라 `[Note]`로 표시합니다. 건너뛴 경우 `Analysis`는 `Partial`입니다.
@@ -221,7 +238,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 #### 보안 점검
 
-보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 두 가지를 봅니다. 결과는 PDF의 `Security` 절과 첫 장 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
+보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 두 가지를 봅니다. 결과는 PDF의 `Security` 절과 결론 페이지 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
 
 **라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-02 기준 7,151건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
 
@@ -232,8 +249,8 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - 권장 조치에는 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 함께 적습니다(예: "logback-core: 현재 1.2.3. 1.5.34 이상으로 올리고(취약점 데이터 2026-12-02 기준 알려진 취약점이 없는 가장 낮은 버전), ..."). 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다. 근거는 행마다 CVE 번호(없으면 GHSA ID)입니다.
 - `Security` 절의 jar 수는 실제 jar 파일 수이고, 식별한 라이브러리 수는 따로 적습니다. 여러 라이브러리를 합친 jar는 하나의 jar에서 라이브러리가 여럿 나옵니다.
 - Spring Boot를 쓰는 앱이면, 권장 버전은 그 라이브러리 하나만 본 최소 수정 버전이므로 jar를 하나씩 올리기보다 Spring Boot 버전을 올려 Boot가 관리하는 의존 버전을 함께 맞추는 방법을 먼저 검토하라고 안내합니다(PDF는 보안 상세 머리에 한 번, `findings.csv`는 행마다).
-- PDF 첫 장, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
-- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-11-30 기준 1,810건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 첫 장과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
+- PDF 결론 페이지, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
+- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-11-30 기준 1,810건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
 - **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-03 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
 
 ##### 취약점 데이터 갱신 (`--vulndb`)
@@ -245,7 +262,7 @@ jar에 넣은 데이터는 그 버전을 만든 날 기준이라, 그 뒤에 공
 | `all.zip` (필수) | https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip | Java 라이브러리(Maven)의 공개 취약점 전체. [OSV](https://osv.dev)(OpenSSF)가 [GitHub Advisory Database](https://github.com/advisories)를 [OSV 형식](https://ossf.github.io/osv-schema/)으로 배포. 압축 약 10MB | 매일 |
 | `known_exploited_vulnerabilities.json` (선택) | https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json | 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(KEV). 약 2MB | 수시(주 몇 회) |
 
-KEV 목록은 어떤 취약점을 먼저 고칠지 정하는 데 중요합니다. 실제 공격에 쓰인 취약점(예: Spring4Shell, Log4Shell)은 PDF 첫 장과 `Security` 표 맨 위에 "실제 공격 확인"으로 따로 나오기 때문에, `all.zip`을 갱신할 때 KEV 목록도 같이 받는 것을 권장합니다.
+KEV 목록은 어떤 취약점을 먼저 고칠지 정하는 데 중요합니다. 실제 공격에 쓰인 취약점(예: Spring4Shell, Log4Shell)은 PDF 결론 페이지과 `Security` 표 맨 위에 "실제 공격 확인"으로 따로 나오기 때문에, `all.zip`을 갱신할 때 KEV 목록도 같이 받는 것을 권장합니다.
 
 **1. 인터넷이 되는 PC에서 두 파일을 한 폴더에 받습니다.** KEV 파일은 이름을 바꾸지 않습니다. appscan은 `all.zip`과 같은 폴더에서 이 이름의 파일을 찾습니다.
 
@@ -330,7 +347,7 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 
 - `javax.*`를 쓰면 Tomcat 9.0, `jakarta.*`를 쓰면 Tomcat 10.1 이상, web.xml이 Servlet 6.1이면 Tomcat 11.0입니다. 둘을 함께 쓰면 "혼용"으로 표시하고 한쪽으로 통일하라고 안내합니다. import가 없으면 web.xml 버전과 Spring Boot(2는 javax, 3은 jakarta), Spring Framework(5는 javax, 6은 jakarta) 버전을 봅니다. `javax`에서 10.1 이상으로 가려면 코드를 `jakarta`로 바꾸거나 Apache Tomcat Migration Tool for Jakarta EE로 변환해야 합니다.
 - 최소 Java 버전은 앱 클래스 파일과 `WEB-INF/lib`의 jar(jar마다 클래스 몇 개를 읽음. `module-info.class`와 `META-INF/versions/`는 제외) 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17, Spring 4는 6, Spring 3은 5)나 Tomcat(9.0은 Java 8, 10.1은 11, 11.0은 17)의 요구가 더 높으면 그쪽을 따릅니다. 근거에 어느 클래스나 jar 때문인지 적습니다.
-- PDF 표지의 "버전과 근거" 행에 대상 Tomcat 버전, 최소 Java 버전, 각각의 근거, 배포를 막는 기능, 구현체 때문에 괜찮은 기능을 적습니다. `summary.log`에는 `TO-BE Tomcat Version`과 `Minimum Java`가 나옵니다.
+- PDF 결론 페이지의 결론 아래에 대상 Tomcat 버전, 최소 Java 버전, 각각의 근거, 배포를 막는 기능(주황색), 구현체 때문에 괜찮은 기능을 적습니다. `summary.log`에는 `TO-BE Tomcat Version`과 `Minimum Java`가 나옵니다.
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
 
