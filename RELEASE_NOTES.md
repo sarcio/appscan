@@ -4,6 +4,28 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.16 (2026-12-04)
+
+납품받은 WAR 하나로 볼 수 있는 범위를 넓힌 버전입니다. 이관 쪽에 클래스 충돌을, 보안 쪽에 JavaScript 라이브러리, 개인키와 토큰, 요청값 흐름을 더하고 SBOM을 내보냅니다. 모두 네트워크 없이 동작합니다.
+
+### Added
+- 클래스 충돌(`CLASS-CONFLICT`, 이관 항목): `WEB-INF/classes`와 `WEB-INF/lib`의 jar, 또는 jar끼리 이름이 같고 내용이 다른 클래스를 놓인 곳의 조합마다 한 건으로 알립니다. Tomcat은 `WEB-INF/classes`를 먼저 읽고 jar끼리는 순서를 정하지 않아, WebLogic이나 WebSphere에서 맞춰 둔 로딩 순서가 달라질 수 있기 때문입니다. jar 항목의 CRC와 크기로 비교해 jar를 다시 풀지 않습니다. 같은 라이브러리의 두 버전, `commons-logging`과 `jcl-over-slf4j`나 `spring-jcl`, `aopalliance`와 `spring-aop`, 같은 표준 API의 다른 배포판은 권장 조치에 무엇을 빼면 되는지 적습니다. 내용까지 같은 중복은 `duplicate_classes.csv`에만 남깁니다. `WEB-INF/lib` 밖의 jar(애플릿, OSGi 번들)는 웹 앱이 로드하지 않으므로 뺍니다.
+- JavaScript 라이브러리 취약점(`SEC-VULN-JS`): WAR의 `.js`와 jar의 `META-INF/resources/`(WebJars)를 Retire.js 저장소 데이터(78개 라이브러리, 2026-12-04 받음, jar 내장)로 식별해 대조합니다. 해시, 파일 내용, 파일 이름, 경로 순서로 식별하고 어떤 방법이었는지 근거에 적습니다. 버전을 찾지 못한 라이브러리 파일은 `javascript.csv`에 버전 미확인으로만 남깁니다. `--jsdb <jsrepository.json>`으로 새로 받은 데이터를 쓸 수 있습니다(파일 없음은 종료 코드 1, 형식이 다르면 2). 패턴 하나가 파일 하나에 0.5초를 넘으면 그 방법만 건너뜁니다.
+- 개인키와 토큰(`SEC-PRIVATE-KEY`): 개인키가 든 PEM과 키 파일, 개인키나 비밀 키가 든 JKS와 JCEKS(암호 없이 항목 종류만 읽음), PKCS#12 파일, 코드와 설정의 개인키 블록과 형식이 알려진 토큰(AWS, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI). 인증서만 든 파일과 트러스트 스토어는 알리지 않습니다. 근거에는 종류와 설정 이름만 적고, 토큰은 모든 출력에서 앞 4자만 남기고 가립니다. 토큰이 유효한지는 확인하지 않습니다.
+- 요청값 흐름(`SEC-SQL-FLOW`, `SEC-XSS-FLOW`): 요청값이 한 메서드(한 JSP) 안에서 대입, 이어 붙이기, `StringBuilder`를 거쳐 SQL 실행이나 응답 출력까지 가면 "읽은 곳 → 조합한 곳 → 쓴 곳"을 줄 번호로 적습니다. `?` 매개변수, 숫자 변환, HTML 인코딩, 다른 메서드에 인자로 넘긴 값(`map.get(id)`), 커스텀 태그 속성, `System.out`은 제외합니다. 클래스는 디컴파일한 소스의 줄 번호라고 근거에 적습니다.
+- SBOM `bom.cdx.json`(CycloneDX 1.5): jar마다 WAR 안의 경로, SHA-1, SHA-256, 식별한 Maven 좌표와 패키지 URL, 식별 방법, 컴파일 Java 버전, 지원 주기. 식별하지 못한 사내 jar도 파일 이름과 해시로 넣어 다음 납품본에서 바뀌었는지 비교할 수 있습니다. JavaScript 라이브러리와 jar의 취약점(CVE, 심각도, 수정 버전, 실제 공격 확인 여부)도 넣습니다.
+- PDF 분석 범위 표에 JavaScript와 키 파일 행을 더하고, JSP와 클래스 행에 요청값 흐름을 적습니다.
+
+### Changed
+- 여러 파일에 걸친 이슈(두 jar의 클래스 충돌 등)는 PDF 이슈 상세의 위치에 모든 파일을 적고, "먼저 열어볼 파일"의 어느 파일에서 눌러도 그 행으로 갑니다.
+
+### Tested
+- `sh tests/run.sh`: 47개 사례 모두 통과(SBOM 해시, 클래스 충돌, 개인키와 토큰, JavaScript 라이브러리, `--jsdb` 종료 코드, 요청값 흐름 사례 추가).
+- `python3 -I tests/samples/run.py`: 13개 샘플의 판정(권장 서버, Tomcat 버전, 최소 Java, 분석 상태)은 모두 같고, 새 규칙의 건수만 늘었습니다(`CLASS-CONFLICT` 8개 앱, `SEC-VULN-JS` 5개 앱, `SEC-XSS-FLOW` 1개 앱). 항목을 하나씩 확인했습니다.
+- WebLogic 예제 123개, WebSphere 앱 78개를 v0.6.14 결과와 비교했습니다. 판정과 종료 코드는 모두 같고(v0.6.14에서 고친 `iehs.war` 3개는 이제 정상 종료), 바뀐 것은 새 규칙의 행뿐입니다. 새 항목은 모두 확인했습니다: 클래스 충돌(WebLogic 1개 앱, WebSphere 관리 콘솔 2개 버전), JavaScript 라이브러리(prototype.js, handlebars, highlight.js), 요청값 흐름(WebLogic 예제 JSP와 WebSphere 관리 콘솔, CacheMonitor, SAML 서블릿의 출력).
+- 확인 중 고친 것: 큰 문자열 상수가 든 클래스에서 정규식이 스택을 넘던 문제(반복문으로 바꾸고, 흐름 분석이 실패해도 그 파일만 건너뜀), `System.out.println`을 응답 출력으로 본 오탐, 맵 조회 결과와 비교식을 요청값으로 본 오탐, 커스텀 태그 속성을 출력으로 본 오탐, `highlight.7.3.pack.js`의 버전을 `7.3.pack`으로 읽던 문제, Retire.js의 `3.999.999` 같은 범위 표기를 권장 버전으로 내던 문제.
+- 실행 시간은 이전과 같은 수준입니다(관리 콘솔 `isclite.war` 약 7분).
+
 ## v0.6.15 (2026-12-04)
 
 PDF 보고서를 읽는 순서대로 다시 짠 버전입니다. 표지 다음 장만 읽어도 권장 환경을 알고 먼저 열어볼 파일을 고를 수 있습니다.

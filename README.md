@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.15)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.16)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -22,7 +22,13 @@ WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다
 - WAR 파일이나 배포 디렉터리를 읽어 WAS 이관 시 확인할 항목을 정리합니다.
 - 클래스 파일을 디컴파일해 소스 코드 없이 분석할 수 있습니다.
 - EJB, JMS, JNDI, 세션 복제, 하드코딩된 IP와 경로, JDBC 접속 문자열, WebLogic과 WebSphere 전용 기능을 찾습니다.
+- `WEB-INF/classes`와 `WEB-INF/lib`의 jar, 또는 jar끼리 이름이 같고 내용이 다른 클래스를 찾습니다. 클래스 로딩 순서가 바뀌는 이관에서 동작이 달라질 수 있는 곳입니다.
 - 라이브러리의 알려진 취약점(오프라인 대조)과 코드, 설정의 보안 취약 패턴을 함께 찾습니다. 별도 보안 도구가 없어도 쓸 수 있고, 취약점 데이터는 jar를 바꾸지 않고 최신 OSV 데이터로 바꿔 대조할 수 있습니다(`--vulndb`).
+- WAR에 복사해 둔 JavaScript 라이브러리(`jquery.min.js` 등, jar 안의 WebJar 포함)를 식별해 알려진 취약점과 대조합니다(Retire.js 데이터 내장, `--jsdb`로 교체).
+- 배포물에 남은 개인키 파일, 개인키가 든 키 저장소, 형식이 알려진 토큰(AWS, GitHub, Slack 등)을 찾습니다. 값은 어떤 출력에도 쓰지 않습니다.
+- 요청값이 한 메서드(한 JSP) 안에서 SQL 실행이나 HTML 출력까지 가는 경로를 "읽은 곳, 조합한 곳, 쓴 곳" 줄 번호로 보여 줍니다.
+- 라이브러리 목록을 CycloneDX 형식 SBOM(`bom.cdx.json`)으로 내보냅니다. jar마다 WAR 안의 경로와 SHA-256을 넣어 좌표를 모르는 사내 jar도 다음 납품본과 비교할 수 있습니다.
+- 모든 분석은 네트워크 없이 합니다. 폐쇄망에서 그대로 쓸 수 있습니다.
 - 이슈마다 규칙 ID, 위치, 권장 조치를 `findings.csv`로 내보내고, `--baseline`으로 이전 결과와 비교해 해소, 잔존, 신규 항목을 보여 줍니다.
 - 한글 폰트를 포함한 PDF 보고서와 텍스트 로그를 생성합니다.
 - 필요한 라이브러리와 한글 폰트를 포함한 단일 JAR 파일로 실행합니다.
@@ -43,6 +49,7 @@ java -jar appscan.jar -f /u01/apps/shop.war
 java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findings.csv
 java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
+java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 
 ```
 
@@ -59,6 +66,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 | `--skip:jspworking` | 이름이 `__`로 시작하는 클래스 파일 제외 (디렉터리와 war 모두) |
 | `--baseline <findings.csv>` | 이전 실행의 `findings.csv`와 비교해 `baseline.csv`를 만들고 PDF 결론 페이지과 이슈 상세에 해소, 잔존, 신규, 미확인을 표시 ([이전 결과와 비교](#이전-결과와-비교)) |
 | `--vulndb <all.zip 또는 폴더>` | 내장 데이터 대신 OSV가 배포하는 취약점 데이터로 라이브러리를 대조 ([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)) |
+| `--jsdb <jsrepository.json>` | 내장 데이터 대신 Retire.js 저장소 파일로 JavaScript 라이브러리를 대조 ([JavaScript 데이터 갱신](#javascript-데이터-갱신---jsdb)) |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
 
@@ -67,8 +75,8 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 | 코드 | 의미 |
 |---|---|
 | 0 | 정상 종료 |
-| 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline`이나 `--vulndb` 파일 없음 |
-| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님, `--vulndb` 파일에 OSV 권고가 없음) |
+| 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline`, `--vulndb`, `--jsdb` 파일 없음 |
+| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님, `--vulndb` 파일에 OSV 권고가 없음, `--jsdb` 파일이 Retire.js 저장소가 아님) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
@@ -85,6 +93,9 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 | `jsp.log`, `class.log` | JSP와 클래스에서 읽은 지시자, import, IP |
 | `issue.log` | 이슈 전체 목록 (종류, 근거, 파일과 줄 번호, 조치 안내) |
 | `libraries.csv` | `WEB-INF/lib`의 jar마다 식별한 Maven 좌표(그룹, 이름, 버전), 식별 방법, 심각도별 취약점 수, 권장 버전, 취약점 ID, 실제 공격이 확인된 CVE(`exploited_kev`), 지원 주기(`release_line`, 예: Spring Boot 2.2)와 지원 종료일(`end_of_life`, 끝났으면 `ended`). 다른 보안 도구에 넘길 라이브러리 목록으로도 씁니다. |
+| `javascript.csv` | JavaScript 라이브러리가 있는 경우만. 파일마다 식별한 라이브러리와 버전, 식별 방법(`content`, `file name`, `path`, `hash`, 버전을 찾지 못하면 `file name, version unknown`), 심각도별 취약점 수, 권장 버전, 취약점 ID, 파일의 SHA-256 |
+| `duplicate_classes.csv` | 같은 이름의 클래스가 두 곳 이상에 있는 경우만. 클래스 이름, 내용이 같은지(`same`, `different`), 있는 곳([클래스 충돌](#클래스-충돌)) |
+| `bom.cdx.json` | CycloneDX 1.5 형식 SBOM([SBOM](#sbom)) |
 | `access.csv` | 접근 제한과 세션 쿠키. 대상(URL, 컨테이너 인증, 역할 매핑, 세션 쿠키), 선언 내용, 근거 파일, 이관 후 확인할 항목([접근 제한과 세션](#접근-제한과-세션)) |
 | `structure.csv` | 애플리케이션 구조. 패키지와 JSP 폴더마다 파일 수, 역할(Controller, Service 등), 이관 이슈 수, 보안 이슈 수, import하는 다른 패키지([애플리케이션 구조](#애플리케이션-구조)) |
 | `findings.csv` | 이슈를 파일마다 한 행씩: 규칙 ID, 유형, 신뢰도, 앱 기준 상대 경로, 줄 번호, 줄 번호 기준(원본 또는 디컴파일), 근거, 권장 조치. UTF-8(BOM). 수정 전후 결과를 비교하거나 PDF에서 생략된 행을 볼 때 씁니다. |
@@ -134,7 +145,7 @@ Baseline : data/1764600000000_shop/findings.csv
 요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 결론 페이지에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
 
 - JSP나 설정 파일(`.properties`, `.xml`)을 읽지 못하면(권한 없음 등) 그 파일만 건너뛰고 나머지는 분석합니다. 경로와 사유를 `[Incomplete]`에 남기고 종료 코드 3으로 끝납니다. 요약 표의 `JSP : Failed`, `Configuration : Failed`에 개수가 나옵니다.
-- PDF 결론 페이지 다음 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 이름, MANIFEST, pom.properties와 클래스 몇 개의 Java 버전까지)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
+- PDF 결론 페이지 다음 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로(JavaScript 파일과 키 파일이 있으면 그 행도) 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 이름, MANIFEST, pom.properties와 클래스 몇 개의 Java 버전까지)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
 - 클래스 파일을 디컴파일하지 못하면 그 개수를 표시합니다. 그 클래스의 import와 IP는 집계에서 빠집니다.
 - web.xml이 없는 경우(Servlet 3.0 이상에서는 정상일 수 있음)와 `--skip:classdecompile`로 디컴파일을 건너뛴 경우는 실패가 아니라 `[Note]`로 표시합니다. 건너뛴 경우 `Analysis`는 `Partial`입니다.
@@ -150,6 +161,8 @@ Baseline : data/1764600000000_shop/findings.csv
 - **JSP**: `<%@ page %>`의 `import`, `contentType`, `pageEncoding` 값, 하드코딩된 IP
 - **클래스**: procyon으로 디컴파일한 뒤 import한 클래스와 IP를 JSP와 같은 방식으로 찾고, 이슈 규칙을 적용. 디렉터리와 war는 같은 설정으로 디컴파일하므로 같은 앱이면 같은 결과가 나옵니다. 내부 클래스는 바깥 클래스의 소스에 포함되므로 따로 세지 않습니다.
 - **WebLogic이 미리 컴파일한 JSP**: `WEB-INF/classes/jsp_servlet` 아래 클래스는 JSP에서 생성된 WebLogic 전용 코드라서 Java Class 수에 넣지 않고 디컴파일하지도 않습니다. 요약 표의 `File Count : WebLogic precompiled JSP`에 개수가 나오고, 이슈 하나로 정리합니다. JSP 원본이 함께 있으면 지우면 되고, 원본 없이 이 클래스만 있으면 Tomcat에서 실행할 수 없으므로 권장 서버를 WebLogic으로 둡니다.
+- **JavaScript**: 모든 `.js` 파일과 jar의 `META-INF/resources/` 아래 `.js`에서 라이브러리와 버전을 식별합니다([보안 점검](#보안-점검))
+- **키 파일**: `.pem`, `.key`, `.jks`, `.p12` 같은 키 파일과 키 저장소에 개인키가 들었는지 봅니다([보안 점검](#보안-점검))
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
 - **설정 파일**: 애플리케이션 안의 모든 `.properties`, `.xml`, `.yml`, `.yaml`, `.ini` 파일에서 IP와 이슈 규칙을 찾습니다. YAML은 들여쓰기로 된 키를 이어 붙여(`app:` 아래 `partner:` 아래 `url:`은 `app.partner.url`) 그 키를 읽는 코드를 찾는 데 씁니다.
 
@@ -225,6 +238,15 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 이슈의 권장 조치는 유형마다 정해 둔 문장으로, 끝나면 무엇을 확인하면 되는지(예: JNDI lookup이면 "대상 WAS에 같은 이름으로 리소스를 등록하고 배포 후 조회 성공 확인")를 적습니다. `findings.csv`의 신뢰도는 실제 이관 작업일 가능성입니다. 문자열 `EJB`만 일치한 경우는 `low`로, 실제 lookup 호출이나 EJB 사용과 구분됩니다.
 
+#### 클래스 충돌
+
+어느 클래스가 로드되는지는 서버의 클래스 로더가 정합니다. Tomcat은 `WEB-INF/classes`를 `WEB-INF/lib`의 jar보다 먼저 읽고, jar끼리는 읽는 순서를 정해 두지 않습니다. WebLogic(`prefer-web-inf-classes`)이나 WebSphere(클래스 로더 순서 PARENT_LAST)에서 설정으로 맞춰 두었던 순서가 Tomcat에서는 달라질 수 있어서, 같은 이름의 클래스가 여러 곳에 있으면 이관 후 다른 클래스가 쓰일 수 있습니다.
+
+- `WEB-INF/classes`와 `WEB-INF/lib`에 바로 들어 있는 jar의 클래스 이름을 모읍니다. jar 안의 항목은 CRC와 크기로 비교하므로 jar를 다시 풀지 않습니다. `module-info`, `package-info`, `META-INF/versions/`의 클래스, `WEB-INF/lib` 밖의 jar(애플릿, 클라이언트 jar, `WEB-INF/eclipse/plugins` 같은 OSGi 번들)는 웹 앱이 로드하지 않으므로 뺍니다.
+- 내용까지 같으면 어디서 로드되든 같으므로 `duplicate_classes.csv`에만 남깁니다.
+- 내용이 다르면 놓인 곳의 조합마다 한 건으로 `CLASS-CONFLICT`(이관 항목)에 올립니다. 근거에 두 경로, 식별한 Maven 좌표, 클래스 수와 예시 이름을 적고, 같은 라이브러리의 두 버전이면 그렇다고 적습니다(예: `commons-logging` 1.2와 1.3.4).
+- `commons-logging`과 그것을 대신하는 `jcl-over-slf4j`나 `spring-jcl`, `aopalliance`와 그 클래스를 담은 `spring-aop`, 같은 표준 API의 다른 배포판(`geronimo-*_spec`와 `jakarta.*-api`)처럼 알려진 조합은 어느 쪽을 빼면 되는지 권장 조치에 적습니다.
+
 #### 접속 정보 마스킹
 
 검출은 원문으로 하지만, `issue.log`, `findings.csv`, PDF, 디버그 출력에 쓰는 근거에서는 접속 정보를 `****`로 바꿉니다.
@@ -233,12 +255,13 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - `<password>...</password>`, `<property name="password" value="..."/>`
 - URL의 사용자 정보 (`http://user:****@host`), Oracle thin URL의 비밀번호 (`jdbc:oracle:thin:scott/****@db`)
 - `DriverManager.getConnection(url, "user", "...")`의 비밀번호 인자
+- 형식이 알려진 토큰(AWS 액세스 키 ID, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰, Slack 웹훅 주소)은 앞 4자만 남기고 `****`로 바꿉니다(`AKIA****`). 어느 규칙의 근거에 들어가든 같습니다.
 
 정해진 형태만 바꾸므로, 다른 이름의 변수에 든 비밀번호는 그대로 남을 수 있습니다. 보고서를 밖으로 보내기 전에 확인하십시오.
 
 #### 보안 점검
 
-보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 두 가지를 봅니다. 결과는 PDF의 `Security` 절과 결론 페이지 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
+보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 라이브러리 취약점(jar와 JavaScript), 코드와 설정의 취약 패턴, 요청값의 흐름, 배포물에 남은 키를 봅니다. 결과는 PDF의 `Security` 절과 결론 페이지 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`, `javascript.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
 
 **라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-02 기준 7,151건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
 
@@ -318,6 +341,30 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 - 지원 종료 정보(endoflife.date)는 jar에 넣은 것을 씁니다.
 - 데이터의 라이선스는 OSV(GitHub Advisory Database)가 CC-BY 4.0, KEV가 CC0 1.0입니다. 보고서에 출처를 적습니다.
 
+**JavaScript 라이브러리 취약점(`SEC-VULN-JS`).** 서버의 jar와 따로, 브라우저에서 실행되는 JavaScript 라이브러리도 봅니다. `package.json`이 없는 레거시 웹 앱처럼 파일을 복사해 둔 경우가 대상입니다.
+
+- WAR 안의 `.js` 파일과, jar가 브라우저에 내주는 `META-INF/resources/` 아래의 `.js`(WebJars)를 읽습니다.
+- [Retire.js](https://github.com/RetireJS/retire.js)의 저장소 데이터(78개 라이브러리, 이 버전은 2026-12-04 기준)로 식별하고 대조합니다. 식별은 데이터에 적힌 방법대로 파일 해시(SHA-1), 파일 내용(머리 주석이나 코드의 버전 문자열), 파일 이름, 경로 순서로 합니다. 이름을 바꾼 파일(`lib.js`)도 내용으로 찾고, 여러 라이브러리를 합친 번들에서도 버전 문자열이 남아 있으면 찾습니다. 근거에 어떤 방법으로 식별했는지 적고, 파일 이름이나 경로로만 식별했으면 실제 버전을 먼저 확인하라고 덧붙입니다.
+- 라이브러리 이름의 파일(`bootstrap.min.js`)인데 버전을 찾지 못하면 `javascript.csv`에 `file name, version unknown`으로만 남기고 대조하지 않습니다.
+- 파일과 라이브러리마다 한 건으로, 심각도별 수와 CVE(없으면 GHSA ID나 요약), 알려진 취약점이 없는 가장 낮은 버전을 권장 조치에 적습니다. 지원이 끝난 버전(jQuery 1.x, 2.x, Bootstrap 3 이하 등)은 Retire.js가 권고로 올려 두었으므로 함께 나옵니다.
+- 패턴 하나가 파일 하나에 0.5초 넘게 걸리면 그 방법만 건너뛰어 큰 번들 파일 때문에 실행이 멈추지 않게 합니다.
+
+**배포물에 남은 개인키와 토큰(`SEC-PRIVATE-KEY`).** 근거: CWE-321, CWE-798, A02, A07.
+
+- 키 파일(`.pem`, `.key`, `.p8`, `.ppk`, `.asc`, `id_rsa` 등)은 개인키(`-----BEGIN ... PRIVATE KEY-----`, PuTTY 키)가 들었을 때만 알립니다. 인증서만 든 파일은 공개 정보라서 알리지 않습니다.
+- Java 키 저장소(JKS, JCEKS)는 암호 없이 읽을 수 있는 구조(항목 종류와 별칭)만 읽어, 개인키나 비밀 키가 있을 때만 알립니다. 신뢰 인증서만 든 트러스트 스토어는 알리지 않습니다. PKCS#12(`.p12`, `.pfx`)는 내용이 암호화되어 있어 개인키를 담을 수 있는 형식이라는 것만 알립니다.
+- 코드와 설정 파일의 줄에서 개인키 블록과 형식이 알려진 토큰(위 마스킹 목록)을 찾습니다. 주석 줄도 봅니다. 근거에는 종류와 설정 이름(`aws.access.key`)만 적고 값은 적지 않습니다. 같은 줄은 `SEC-CREDENTIAL`로 다시 알리지 않습니다.
+- 토큰이 지금도 유효한지는 네트워크 없이 확인할 수 없으므로 확인하지 않습니다. 권장 조치는 운영에서 쓰는지 확인하고, 쓰면 새로 발급하고 기존 것은 폐기한 뒤 WAR에서 빼는 순서입니다.
+
+**요청값의 흐름(`SEC-SQL-FLOW`, `SEC-XSS-FLOW`).** 요청값이 한 메서드(JSP는 파일 하나) 안에서 SQL 실행이나 응답 출력까지 가는지 따라갑니다. 근거에 읽은 곳, 조합한 곳, 쓴 곳을 줄 번호와 함께 적습니다(예: "16행 [String id = req.getParameter("id");] → 17행 [String sql = "SELECT ... '" + id + "'";] → 19행 [st.executeQuery(sql);]"). 클래스는 디컴파일한 소스의 줄 번호이고 근거에 그렇다고 적습니다.
+
+- 읽는 곳: `getParameter`, `getParameterValues`, `getHeader`, `getQueryString`, `getCookies`, `getPathInfo`, `getRequestURI`, `getRequestURL`
+- 따라가는 것: 대입, 문자열 이어 붙이기, `StringBuilder.append`, `+=`, 배열의 for-each, 값을 그대로 돌려주는 문자열 메서드(`trim`, `substring`, `toLowerCase` 등). 다른 메서드에 인자로 넘긴 값(`map.get(id)`, `equals(...)`)은 그 메서드의 결과가 요청값이 아니므로 거기서 멈춥니다.
+- 끊는 것: 숫자 변환(`Integer.parseInt` 등)은 둘 다, HTML 인코딩(`escapeHtml`, `escapeXml`, `Encode.forHtml` 등)은 출력만.
+- SQL 실행: `executeQuery`, `executeUpdate`, `prepareStatement`, `addBatch`, `createQuery`, `createNativeQuery`, `queryForList` 같은 메서드의 첫 인자(SQL 문장)에 요청값이 들어간 경우. `?` 매개변수로 넘기고 `setString`으로 값을 준 경우는 해당하지 않습니다. 다른 용도로도 쓰는 이름(`execute`, `query`, `update`)은 그 값이 SQL 문장 문자열을 거쳤을 때만 봅니다.
+- 응답 출력: `out.print`, `response.getWriter()`(와 그것을 담은 변수)의 `print`, `write`, JSP의 `<%= 변수 %>`. 커스텀 태그 속성 안의 `<%= %>`, `System.out`은 출력이 아닙니다. 요청값을 변수 없이 바로 출력하는 줄은 `SEC-XSS`가 이미 잡으므로 다시 알리지 않습니다.
+- 메서드 사이(다른 메서드로 넘긴 값, 필드에 담은 값)는 따라가지 않습니다. 나오지 않았다고 안전하다는 뜻은 아닙니다.
+
 **코드와 설정의 취약 패턴.** 한 줄만 보고 판단할 수 있는 것으로 좁혀 오탐을 줄였습니다. 요청 값이 그 줄까지 실제로 오는지는 추적하지 않으므로 확정된 취약점이 아니라 검토할 위치입니다. CVE는 특정 제품의 취약점에 붙는 번호라서 이런 코드 패턴에는 없고, 대신 권장 조치 앞에 근거로 CWE(취약점 유형 분류)와 OWASP Top 10 항목을 적습니다.
 
 | 규칙 ID | 근거 | 찾는 것 |
@@ -331,7 +378,28 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 | `SEC-TLS-VERIFY` | CWE-295, A07 | `ALLOW_ALL_HOSTNAME_VERIFIER`, `NoopHostnameVerifier`, `TrustAllStrategy`, `TrustSelfSignedStrategy` |
 | `SEC-DIR-LISTING` | CWE-548, A05 | weblogic.xml `index-directory-enabled` true, WebSphere `enable-directory-browsing`, `directoryBrowsingEnabled` true |
 
-주석 줄은 보지 않습니다. SQL 인젝션이나 XSS를 데이터 흐름까지 따라가는 분석, 인증과 권한 설정 점검, 서버 설정 점검은 하지 않습니다.
+주석 줄은 보지 않습니다(개인키와 토큰은 주석에서도 찾습니다). 메서드를 넘나드는 데이터 흐름, 인증과 권한 설정 점검, 서버 설정 점검은 하지 않습니다.
+
+##### JavaScript 데이터 갱신 (`--jsdb`)
+
+jar에 넣은 Retire.js 데이터도 그 버전을 만든 날 기준입니다. 최신 데이터로 대조하려면 인터넷이 되는 PC에서 Retire.js 저장소 파일 하나를 받아 옮긴 뒤 `--jsdb`로 지정합니다.
+
+```sh
+curl -O https://raw.githubusercontent.com/RetireJS/retire.js/master/repository/jsrepository.json
+java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
+```
+
+- 실행 로그 앞부분의 `javascript data` 줄과 PDF 분석 범위 표의 JavaScript 행에 데이터와 기준일이 나옵니다. 받은 파일의 기준일은 파일의 수정 시각입니다.
+- 파일이 없으면 종료 코드 1, Retire.js 저장소 형식이 아니면 종료 코드 2로 끝납니다.
+- 데이터의 라이선스는 Apache License 2.0입니다.
+
+#### SBOM
+
+`bom.cdx.json`은 이 앱의 라이브러리 목록을 [CycloneDX](https://cyclonedx.org) 1.5 JSON으로 적은 것입니다. 로컬 파일만으로 만들고 취약점 데이터를 갱신하는 일과는 따로입니다.
+
+- `WEB-INF/lib`의 jar마다 하나씩 넣습니다. Maven 좌표를 식별했으면 group, name, version과 패키지 URL(`pkg:maven/...`)을, 식별하지 못한 사내 jar는 파일 이름을 넣습니다. 모든 jar에 SHA-1과 SHA-256, WAR 안의 경로(`appscan:path`), 식별 방법, 컴파일 Java 버전, 지원 주기를 넣습니다. 같은 이름의 jar가 다음 납품본에서 바뀌었는지 해시로 확인할 수 있습니다.
+- JavaScript 라이브러리도 파일마다 넣습니다(`appscan:language`가 `JavaScript`).
+- jar에서 찾은 취약점은 `vulnerabilities`에 CVE(없으면 GHSA ID), 심각도, 수정 버전, 실제 공격 확인 여부, 데이터 기준일과 함께 넣습니다.
 
 #### Tomcat 배포 가능 여부
 
@@ -355,7 +423,7 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 
 - 코드를 파싱하지 않고 줄 단위 문자열로 찾기 때문에 오탐과 미탐이 있을 수 있습니다. 이슈 목록은 검토할 위치를 찾는 용도로 사용합니다.
 - 현재 서버(AS-IS)는 설정 파일로 WebLogic과 WebSphere만 구분합니다. JEUS, JBoss 등은 `Unknown`입니다(JBoss는 전용 타입을 쓰면 권장 서버에서는 구분합니다). WebSphere는 weblogic.xml처럼 설정 내용까지 분석하지 않고, 파일이 있다는 것만 이슈로 남깁니다.
-- `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록, MANIFEST, `pom.properties`만 봅니다. 라이브러리 취약점은 버전으로만 판단하므로 그 취약한 기능을 실제로 쓰는지는 알 수 없습니다.
+- `WEB-INF/lib`의 jar 안에 든 클래스는 디컴파일하지 않고 jar 목록, MANIFEST, `pom.properties`, 클래스 이름(충돌 확인용)만 봅니다. 라이브러리 취약점은 버전으로만 판단하므로 그 취약한 기능을 실제로 쓰는지는 알 수 없습니다.
 - 보안 점검은 정해진 패턴과 공개된 취약점만 찾습니다. 아무것도 나오지 않았다고 안전하다는 뜻은 아닙니다. 사내 라이브러리처럼 식별하지 못한 jar는 대조하지 않습니다.
 - SIP Servlet(`javax.servlet.sip`, `sip.xml`)은 따로 보지 않습니다. SIP 애플리케이션은 Tomcat에서 실행되지 않지만 판정에 반영되지 않습니다.
 - 확인은 직접 만든 테스트 입력, GitHub에 공개된 WebLogic 예제 앱(oracle/weblogic-kubernetes-operator, oracle/docker-images, jeffreyawest/WInS_Demos, atricore/josso1의 예제), WebLogic 8.1, 9.2, 10.3.6 설치본에 들어 있는 예제(MedRec, examples, SIP 예제 등 웹 앱 123개), WebSphere 8.5.5, 9.0.5 설치본의 시스템 앱과 설치용 앱(관리 콘솔, DefaultApplication, UDDI 등 웹 모듈 78개)으로 했습니다. 실제 운영 중인 애플리케이션으로는 확인하지 않았습니다.

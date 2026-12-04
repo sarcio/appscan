@@ -13,6 +13,7 @@ appscan은 Apache License 2.0(`LICENSE`)으로 배포됩니다. 아래 구성 �
 | GitHub Advisory Database (OSV 형식) | 2026-12-02 스냅샷 | 라이브러리 취약점 대조 | CC-BY 4.0 | `src/main/java/io/sarc/appscan/security/vulndb.tsv.gz` |
 | CISA Known Exploited Vulnerabilities | 2026.11.30 | 실제 공격에 쓰인 취약점 표시 | CC0 1.0 (미국 정부 저작물) | `src/main/java/io/sarc/appscan/security/kev.tsv.gz` |
 | endoflife.date | 2026-12-03 스냅샷 | 지원이 끝난 프레임워크 버전 표시 | MIT | `src/main/java/io/sarc/appscan/security/eol.tsv.gz` |
+| Retire.js 저장소 데이터 (`jsrepository.json`) | 2026-12-04 받음 | JavaScript 라이브러리 식별과 취약점 대조 | Apache 2.0 | `src/main/java/io/sarc/appscan/security/jsrepo.json.gz` |
 
 라이선스 전문은 `licenses/` 폴더에 있습니다: `Apache-2.0.txt`, `slf4j-MIT.txt`, `OFL-NotoSansKR.txt`.
 
@@ -33,6 +34,12 @@ Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Sour
 라이브러리 취약점 대조에 쓰는 `vulndb.tsv.gz`는 GitHub Advisory Database(https://github.com/github/advisory-database)의 Maven 권고를 OSV(https://osv.dev)가 배포하는 형식(https://osv-vulnerabilities.storage.googleapis.com/Maven/all.zip)으로 받아 가공한 것입니다. Copyright GitHub, Inc. Creative Commons Attribution 4.0 International(CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)로 배포됩니다.
 
 바꾼 점: 철회된 권고를 빼고, 권고마다 ID, CVE, 심각도, Maven 좌표, 영향 버전 범위, 요약 160자만 남겨 한 줄씩 적었습니다. 만드는 방법은 소스 저장소의 `tools/update-vulndb.py`에 있습니다.
+
+## Retire.js
+
+JavaScript 라이브러리 식별과 취약점 대조에 쓰는 `jsrepo.json.gz`는 Retire.js 프로젝트(https://github.com/RetireJS/retire.js)의 저장소 데이터 `repository/jsrepository.json`(https://raw.githubusercontent.com/RetireJS/retire.js/master/repository/jsrepository.json)을 그대로 담은 것입니다. Apache License 2.0으로 배포됩니다(`licenses/Apache-2.0.txt`).
+
+바꾼 점: 내용은 바꾸지 않고, 받은 곳과 받은 날짜를 함께 적어 gzip으로 묶었습니다. 만드는 방법은 소스 저장소의 `tools/update-jsrepo.py`에 있습니다. appscan은 이 데이터의 식별 규칙 중 JavaScript를 실행해야 하는 방식(`func`)은 쓰지 않습니다.
 
 ## CISA Known Exploited Vulnerabilities
 
