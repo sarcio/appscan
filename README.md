@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.16)
+Java 웹 애플리케이션 이식성 분석기 (v0.6.17)
 
 WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
 
@@ -242,7 +242,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 어느 클래스가 로드되는지는 서버의 클래스 로더가 정합니다. Tomcat은 `WEB-INF/classes`를 `WEB-INF/lib`의 jar보다 먼저 읽고, jar끼리는 읽는 순서를 정해 두지 않습니다. WebLogic(`prefer-web-inf-classes`)이나 WebSphere(클래스 로더 순서 PARENT_LAST)에서 설정으로 맞춰 두었던 순서가 Tomcat에서는 달라질 수 있어서, 같은 이름의 클래스가 여러 곳에 있으면 이관 후 다른 클래스가 쓰일 수 있습니다.
 
-- `WEB-INF/classes`와 `WEB-INF/lib`에 바로 들어 있는 jar의 클래스 이름을 모읍니다. jar 안의 항목은 CRC와 크기로 비교하므로 jar를 다시 풀지 않습니다. `module-info`, `package-info`, `META-INF/versions/`의 클래스, `WEB-INF/lib` 밖의 jar(애플릿, 클라이언트 jar, `WEB-INF/eclipse/plugins` 같은 OSGi 번들)는 웹 앱이 로드하지 않으므로 뺍니다.
+- 입력(WAR나 디렉터리) 루트의 `WEB-INF/classes`와 `WEB-INF/lib`에 바로 들어 있는 jar의 클래스 이름을 모읍니다. `examples/WEB-INF/lib`처럼 다른 앱의 폴더는 이 앱의 클래스 경로가 아니므로 보지 않습니다. jar 안의 항목은 CRC와 크기로 비교하므로 jar를 다시 풀지 않습니다. `module-info`, `package-info`, `META-INF/versions/`의 클래스, `WEB-INF/lib` 밖의 jar(애플릿, 클라이언트 jar, `WEB-INF/eclipse/plugins` 같은 OSGi 번들)는 웹 앱이 로드하지 않으므로 뺍니다.
 - 내용까지 같으면 어디서 로드되든 같으므로 `duplicate_classes.csv`에만 남깁니다.
 - 내용이 다르면 놓인 곳의 조합마다 한 건으로 `CLASS-CONFLICT`(이관 항목)에 올립니다. 근거에 두 경로, 식별한 Maven 좌표, 클래스 수와 예시 이름을 적고, 같은 라이브러리의 두 버전이면 그렇다고 적습니다(예: `commons-logging` 1.2와 1.3.4).
 - `commons-logging`과 그것을 대신하는 `jcl-over-slf4j`나 `spring-jcl`, `aopalliance`와 그 클래스를 담은 `spring-aop`, 같은 표준 API의 다른 배포판(`geronimo-*_spec`와 `jakarta.*-api`)처럼 알려진 조합은 어느 쪽을 빼면 되는지 권장 조치에 적습니다.
@@ -348,6 +348,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 - 라이브러리 이름의 파일(`bootstrap.min.js`)인데 버전을 찾지 못하면 `javascript.csv`에 `file name, version unknown`으로만 남기고 대조하지 않습니다.
 - 파일과 라이브러리마다 한 건으로, 심각도별 수와 CVE(없으면 GHSA ID나 요약), 알려진 취약점이 없는 가장 낮은 버전을 권장 조치에 적습니다. 지원이 끝난 버전(jQuery 1.x, 2.x, Bootstrap 3 이하 등)은 Retire.js가 권고로 올려 두었으므로 함께 나옵니다.
 - 패턴 하나가 파일 하나에 0.5초 넘게 걸리면 그 방법만 건너뛰어 큰 번들 파일 때문에 실행이 멈추지 않게 합니다.
+- 8MB를 넘는 파일은 읽지 않고 분석 범위 표의 JavaScript 행에 "생략"으로 셉니다. 분석 상태의 `[Note]`에 경로를 남기고, `--baseline`으로 비교하면 그 파일에 있던 이전 항목은 해소가 아니라 미확인으로 나옵니다. 읽지 못한 파일은 실패로 세고 종료 코드 3입니다.
 
 **배포물에 남은 개인키와 토큰(`SEC-PRIVATE-KEY`).** 근거: CWE-321, CWE-798, A02, A07.
 
@@ -360,7 +361,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 
 - 읽는 곳: `getParameter`, `getParameterValues`, `getHeader`, `getQueryString`, `getCookies`, `getPathInfo`, `getRequestURI`, `getRequestURL`
 - 따라가는 것: 대입, 문자열 이어 붙이기, `StringBuilder.append`, `+=`, 배열의 for-each, 값을 그대로 돌려주는 문자열 메서드(`trim`, `substring`, `toLowerCase` 등). 다른 메서드에 인자로 넘긴 값(`map.get(id)`, `equals(...)`)은 그 메서드의 결과가 요청값이 아니므로 거기서 멈춥니다.
-- 끊는 것: 숫자 변환(`Integer.parseInt` 등)은 둘 다, HTML 인코딩(`escapeHtml`, `escapeXml`, `Encode.forHtml` 등)은 출력만.
+- 끊는 것: 숫자 변환(`Integer.parseInt`, `Integer.valueOf`, `new BigDecimal` 등)의 인자는 둘 다, HTML 인코딩(`escapeHtml`, `escapeXml`, `Encode.forHtml` 등)의 인자는 출력만. 그 호출의 인자에만 해당하므로 `q + Integer.parseInt(p)`에서 `q`는 그대로 따라갑니다.
 - SQL 실행: `executeQuery`, `executeUpdate`, `prepareStatement`, `addBatch`, `createQuery`, `createNativeQuery`, `queryForList` 같은 메서드의 첫 인자(SQL 문장)에 요청값이 들어간 경우. `?` 매개변수로 넘기고 `setString`으로 값을 준 경우는 해당하지 않습니다. 다른 용도로도 쓰는 이름(`execute`, `query`, `update`)은 그 값이 SQL 문장 문자열을 거쳤을 때만 봅니다.
 - 응답 출력: `out.print`, `response.getWriter()`(와 그것을 담은 변수)의 `print`, `write`, JSP의 `<%= 변수 %>`. 커스텀 태그 속성 안의 `<%= %>`, `System.out`은 출력이 아닙니다. 요청값을 변수 없이 바로 출력하는 줄은 `SEC-XSS`가 이미 잡으므로 다시 알리지 않습니다.
 - 메서드 사이(다른 메서드로 넘긴 값, 필드에 담은 값)는 따라가지 않습니다. 나오지 않았다고 안전하다는 뜻은 아닙니다.
@@ -390,7 +391,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 ```
 
 - 실행 로그 앞부분의 `javascript data` 줄과 PDF 분석 범위 표의 JavaScript 행에 데이터와 기준일이 나옵니다. 받은 파일의 기준일은 파일의 수정 시각입니다.
-- 파일이 없으면 종료 코드 1, Retire.js 저장소 형식이 아니면 종료 코드 2로 끝납니다.
+- 파일이 없으면 종료 코드 1, Retire.js 저장소 형식이 아니면 종료 코드 2로 끝납니다. 취약점 목록(`vulnerabilities`)과 Java로 쓸 수 있는 식별 규칙(`extractors`)을 가진 라이브러리 항목이 하나도 없으면 형식이 아닌 것으로 봅니다.
 - 데이터의 라이선스는 Apache License 2.0입니다.
 
 #### SBOM
@@ -398,7 +399,8 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 `bom.cdx.json`은 이 앱의 라이브러리 목록을 [CycloneDX](https://cyclonedx.org) 1.5 JSON으로 적은 것입니다. 로컬 파일만으로 만들고 취약점 데이터를 갱신하는 일과는 따로입니다.
 
 - `WEB-INF/lib`의 jar마다 하나씩 넣습니다. Maven 좌표를 식별했으면 group, name, version과 패키지 URL(`pkg:maven/...`)을, 식별하지 못한 사내 jar는 파일 이름을 넣습니다. 모든 jar에 SHA-1과 SHA-256, WAR 안의 경로(`appscan:path`), 식별 방법, 컴파일 Java 버전, 지원 주기를 넣습니다. 같은 이름의 jar가 다음 납품본에서 바뀌었는지 해시로 확인할 수 있습니다.
-- JavaScript 라이브러리도 파일마다 넣습니다(`appscan:language`가 `JavaScript`).
+- 구성요소는 파일마다 하나이고 해시는 그 파일의 것입니다. 여러 라이브러리를 합친 jar(`pom.properties`가 여럿인 shaded jar)는 jar 자체를 구성요소로 넣어 해시를 한 번 적고, 안에서 식별한 Maven 좌표는 해시 없이 그 아래 구성요소(`components`)로 넣습니다. jar의 해시는 그 안의 어느 라이브러리의 공개 체크섬과도 다르기 때문입니다. `dependencies`에 jar와 안의 라이브러리 관계를 적습니다.
+- JavaScript 라이브러리도 파일마다 넣습니다(`appscan:language`가 `JavaScript`). 여러 라이브러리가 든 번들 파일도 jar와 같은 방식입니다.
 - jar에서 찾은 취약점은 `vulnerabilities`에 CVE(없으면 GHSA ID), 심각도, 수정 버전, 실제 공격 확인 여부, 데이터 기준일과 함께 넣습니다.
 
 #### Tomcat 배포 가능 여부
