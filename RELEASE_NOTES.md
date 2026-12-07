@@ -4,6 +4,26 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.19 (2026-12-07)
+
+appscan과 wcs가 따로 갖고 있던 공통 코드를 하나로 정리하고, wcs 출력에 appscan의 토큰 마스킹을 적용한 버전입니다. 애플리케이션 분석 결과는 Oracle `oci` URL의 비밀번호를 가리는 것 말고는 v0.6.18과 같습니다.
+
+### Changed
+- 공통 유틸 `io.sarc.sarcutil`을 Java 5로 컴파일하고 두 도구가 함께 씁니다. 배너(`Logo`, `Version`), 로그(`LogUtil`), `FileUtil`, `NetworkUtil`, `ListStack`, `XmlElement`는 한 벌만 남기고 wcs 사본을 지웠습니다. 쓰지 않던 wcs 사본(`MapUtil`, `TableStringUtil`)도 지웠습니다.
+- appscan 설정에 묶이거나 Java 7 API를 쓰는 유틸(파일 읽기, zip, web.xml 파서, 표 출력)은 `io.sarc.appscan.util`로 옮겼습니다. 공통 패키지는 어느 도구의 클래스도 참조하지 않습니다.
+- 이름은 같아도 동작이 다른 것(`ValueUtil`, `FileOpen`의 문자셋 판별, 긴 값을 자르는지가 다른 표 출력)은 출력이 바뀌지 않도록 합치지 않았습니다.
+
+### Fixed
+- 서버 설정 분석에서 AWS 액세스 키, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰이 키 이름에 password나 secret이 없으면 그대로 출력되었습니다(예: `setenv.sh`의 `-Daws.accessKeyId=...`). 이제 애플리케이션 분석과 같은 규칙으로 앞 4자만 남기고 `AKIA****`처럼 가립니다. 표 칸과 모든 콘솔 줄에 적용되며 두 번 적용해도 결과가 같습니다. `secretRequired` 같은 설정 이름과 일반 설정값은 그대로 보입니다.
+- 애플리케이션 분석의 Oracle URL 비밀번호 마스킹이 `jdbc:oracle:thin:`만 보았습니다. 이제 `oci` 등 다른 드라이버의 `사용자/비밀번호@`도 가립니다(서버 설정 분석과 같은 규칙).
+- 서버 설정 분석의 진행 시각이 `2026-12-341`처럼 1년 중 며칠째로 찍혔습니다(iPlanet). 이제 `2026-12-07`입니다.
+
+### Tested
+- `tests/wcs/compare.py`(새로 추가): 0.6.18 배포본과 wcs 출력 99개(제품 샘플, 도움말, 잘못된 입력 포함)를 줄 단위로 비교해, 위 날짜 줄 말고는 같습니다. 디버그 출력(`-d`)과 appscan 디버그 출력(`-d -v 2`)도 걸린 시간 말고는 같습니다.
+- `tests/wcs/MaskTest.java`(새로 추가): 두 도구의 마스킹 23항목. 이전 jar에서는 새로 채운 4항목만 실패합니다. `verify.py`에 시작 스크립트의 토큰이 출력되지 않는 사례를 더했습니다(36개 통과).
+- `tests/wcs/java5/compile-java5.sh`(새로 추가): Java 5 부분 185개 클래스를 실제 Java 5의 `rt.jar`만으로 컴파일합니다. 기존 패턴 검사가 놓치는 Java 6 API(`File.getUsableSpace`)를 잡는 것을 확인했습니다. 실제 Java 5 실행 검증도 통과합니다.
+- `sh tests/run.sh` 53개 통과, `python3 -I tests/samples/run.py` 13개 이전과 같음. 실제 WAR 하나의 결과 파일 12종이 0.6.18과 같습니다.
+
 ## v0.6.18 (2026-12-07)
 
 WAS와 웹 서버 설정 분석기 wcs를 appscan에 넣은 버전입니다. 고객사에는 `appscan.jar` 하나만 가져가면 됩니다. 애플리케이션 분석 결과는 v0.6.17과 같습니다.

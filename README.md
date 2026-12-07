@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.18)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.19)
 
 `appscan.jar` 하나로 두 가지를 합니다. 고객사에는 이 파일 하나만 가져가면 됩니다.
 
@@ -57,7 +57,7 @@ Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.18
 - nginx는 `-url`로 요청 URL이 가는 server와 location, 결과를 보여주고, `-diff`로 설정을 바꾸기 전후에 결과가 달라지는 URL을 찾습니다.
 - `-p`로 지정한 프로세스의 JVM 옵션과 APM 도구 정보를 읽습니다.
 - 일부 제품은 기본값을 `(default)`로 구분하고, 확인이 필요한 설정을 Check 표에 표시합니다.
-- 비밀번호, 시크릿, 암호화된 값은 값 대신 설정 여부를 표시합니다. JVM 옵션이나 URL 안에 적힌 비밀값도 가립니다.
+- 비밀번호, 시크릿, 암호화된 값은 값 대신 설정 여부를 표시합니다. JVM 옵션이나 URL 안에 적힌 비밀값도 가립니다. AWS 액세스 키, GitHub 토큰처럼 형식이 알려진 토큰은 어디에 있든 앞 4자만 남깁니다(애플리케이션 분석과 같은 규칙).
 
 이럴 때 씁니다.
 
@@ -192,7 +192,7 @@ java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
 - **nginx**: `include`는 그 자리에서 읽고 와일드카드를 펼치며, 상대 경로는 `nginx.conf`가 있는 폴더를 기준으로 찾습니다. 다른 서버에서 복사한 설정이면 `include /etc/nginx/conf.d/*.conf` 같은 절대 경로를 복사본 폴더에서 찾고, 복사본 밖을 가리키는 심볼릭 링크(예: `sites-enabled/default`)는 경고하고 건너뜁니다. 결과는 Main, HTTP, Server, Location, Security header, Upstream, Stream server 표로 보여주고, 파일에 없는 값은 nginx 문서의 기본값을 `(default)`로 표시합니다. Server 표에는 `server_name`을 여러 줄로 나눠 적어도 모든 이름을 적힌 순서대로 보여주고, 다른 표에서는 서버를 첫 이름과 포트(예: `example.com:443`)로 구분합니다. `ssl_protocols`와 `add_header`는 서버마다 실제로 적용되는 값(server에 없으면 http 값)으로 판단합니다. Location 표는 `deny`, `internal`, server 안의 `if` 블록에 있는 `return`(certbot의 80 포트 리다이렉트)도 보여줍니다. 여러 서버가 include한 스니펫은 서버마다 읽지만 `files read`에는 한 번만 셉니다. Check 표는 `server_tokens`가 꺼져 있지 않은 경우, `autoindex on`, SSL 서버가 받는 TLSv1과 TLSv1.1, 인증서 없는 `ssl` 리스너, upstream이 아닌 이름으로 보내는 `proxy_pass`, HSTS 헤더가 없는 SSL 서버(리다이렉트만 하는 서버 제외), 자체 `add_header`가 있어 서버의 보안 헤더를 물려받지 못하는 location을 알려줍니다. `if`, `map` 같은 조건과 변수는 평가하지 않습니다.
 - **nginx 요청 경로(`-url`, `-diff`)**: `-url`은 URL이 가는 server 블록, location, 결과(`proxy_pass`와 upstream 서버, `return`, 정적 파일, 301 리다이렉트)와 그렇게 정한 설정 줄을 Request routing 표로 보여줍니다. server는 포트, 정확한 이름, 가장 긴 앞 와일드카드, 가장 긴 뒤 와일드카드, 첫 정규식, `default_server` 순서로, location은 `=`, 가장 긴 접두사와 중첩 location, `^~`, 첫 정규식 순서로 nginx와 같이 고릅니다. `proxy_pass`가 있는 `location /pay/`는 `/pay` 요청을 `/pay/`로 301 리다이렉트한다는 것도 반영합니다. `-diff`는 `-f`나 `-sd`의 설정을 변경 전, `-diff`의 파일이나 폴더를 변경 후로 보고, 두 설정의 location과 server_name에서 만든 URL(`/pay/`에서 `/pay`, `/pay/`, `/pay/x` 등)과 `-url`로 준 URL 중 결과가 달라지는 것을 Routing changes 표로 보여줍니다. 같은 이유로 바뀐 URL은 하나로 묶고 개수를 표시하며, `-d`를 붙이면 비교한 모든 URL을 보여줍니다. 실제 nginx 1.27과 결과를 비교해 확인했습니다. `rewrite`, `if`, `try_files`, `error_page`는 따라가지 않고 "not followed"로 표시하며, `listen`의 IP 주소는 비교하지 않습니다.
 - **WebtoB 5**: `*NODE`, `*SVRGROUP`, `*SERVER`, `*URI`, `*ALIAS`, `*LOGGING` 등을 읽고 알 수 없는 구역은 그대로 보여줍니다. 속성 이름의 대소문자는 구분하지 않습니다.
-- **비밀값**: 비밀번호, 시크릿, 암호화된 값은 출력하지 않고 설정 여부만 `(set, hidden)`으로 표시합니다. JVM 옵션, URL, 속성 목록처럼 긴 값 안에 적힌 `...password=값`, `secret=값`, `://사용자:비밀번호@`는 값만 `(hidden)`으로 가립니다. 이름에 password, secret, pwd가 들어가면 비밀값이 아니어도 가려질 수 있습니다.
+- **비밀값**: 비밀번호, 시크릿, 암호화된 값은 출력하지 않고 설정 여부만 `(set, hidden)`으로 표시합니다. JVM 옵션, URL, 속성 목록처럼 긴 값 안에 적힌 `...password=값`, `secret=값`, `://사용자:비밀번호@`, `jdbc:oracle:드라이버:사용자/비밀번호@`는 값만 `(hidden)`으로 가립니다. 이름에 password, secret, pwd가 들어가면 비밀값이 아니어도 가려질 수 있습니다. `secretRequired`, `PassPhraseDialog`처럼 설정 이름일 뿐인 값은 그대로 보입니다. AWS, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰은 키 이름과 상관없이 앞 4자만 남기고 `AKIA****`처럼 가립니다(v0.6.19부터). 모든 콘솔 줄이 출력되기 전에 이 규칙을 거칩니다.
 - **문자셋**: 설정 파일은 UTF-8로 읽을 수 있으면 UTF-8로, 아니면 실행 환경의 기본 문자셋이나 MS949로 읽습니다.
 
 ## 실행 옵션
@@ -421,7 +421,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 - 이름이 password, passwd, pass, pwd, pw, secret, token, api key, access key, private key, credential로 끝나는 설정의 값 (`db.password=...`, `password: ...`, `password="..."`, URL 쿼리와 JDBC 옵션의 `password=...`)
 - `<password>...</password>`, `<property name="password" value="..."/>`
-- URL의 사용자 정보 (`http://user:****@host`), Oracle thin URL의 비밀번호 (`jdbc:oracle:thin:scott/****@db`)
+- URL의 사용자 정보 (`http://user:****@host`), Oracle URL의 비밀번호 (`jdbc:oracle:thin:scott/****@db`, `oci` 등 다른 드라이버도 같음)
 - `DriverManager.getConnection(url, "user", "...")`의 비밀번호 인자
 - 형식이 알려진 토큰(AWS 액세스 키 ID, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰, Slack 웹훅 주소)은 앞 4자만 남기고 `****`로 바꿉니다(`AKIA****`). 어느 규칙의 근거에 들어가든 같습니다.
 
