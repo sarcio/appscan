@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.19)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.20)
 
 `appscan.jar` 하나로 두 가지를 합니다. 고객사에는 이 파일 하나만 가져가면 됩니다.
 
@@ -194,6 +194,7 @@ java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
 - **WebtoB 5**: `*NODE`, `*SVRGROUP`, `*SERVER`, `*URI`, `*ALIAS`, `*LOGGING` 등을 읽고 알 수 없는 구역은 그대로 보여줍니다. 속성 이름의 대소문자는 구분하지 않습니다.
 - **비밀값**: 비밀번호, 시크릿, 암호화된 값은 출력하지 않고 설정 여부만 `(set, hidden)`으로 표시합니다. JVM 옵션, URL, 속성 목록처럼 긴 값 안에 적힌 `...password=값`, `secret=값`, `://사용자:비밀번호@`, `jdbc:oracle:드라이버:사용자/비밀번호@`는 값만 `(hidden)`으로 가립니다. 이름에 password, secret, pwd가 들어가면 비밀값이 아니어도 가려질 수 있습니다. `secretRequired`, `PassPhraseDialog`처럼 설정 이름일 뿐인 값은 그대로 보입니다. AWS, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰은 키 이름과 상관없이 앞 4자만 남기고 `AKIA****`처럼 가립니다(v0.6.19부터). 모든 콘솔 줄이 출력되기 전에 이 규칙을 거칩니다.
 - **문자셋**: 설정 파일은 UTF-8로 읽을 수 있으면 UTF-8로, 아니면 실행 환경의 기본 문자셋이나 MS949로 읽습니다.
+- **줄 끝**: 출력의 줄 끝은 실행한 OS의 방식을 따릅니다. Windows는 `\r\n`, Linux와 Unix는 `\n`입니다(v0.6.20부터, 이전에는 Linux와 Unix에서도 표의 줄이 `\r\n`으로 끝났습니다).
 
 ## 실행 옵션
 

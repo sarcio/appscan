@@ -4,6 +4,21 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.20 (2026-12-07)
+
+v0.6.19에서 합치지 않고 남겨 두었던 공통 코드를 메서드 단위로 정리하고, 출력의 줄 끝을 OS 기본값 하나로 맞춘 버전입니다. 애플리케이션 분석 결과와 서버 설정 분석 결과의 내용은 v0.6.19와 같습니다.
+
+### Changed
+- 서버 설정 분석(wcs) 출력의 줄 끝이 실행한 OS의 방식을 따릅니다. Linux와 Unix에서 표의 줄이 `\r\n`으로 끝나 vi에서 `^M`이 보이고 grep의 `$`가 맞지 않던 것이 이제 모든 줄 `\n`입니다. 줄이 끊기는 위치, 빈 줄, 내용은 같습니다. Windows는 이전처럼 모든 줄이 `\r\n`입니다. appscan은 원래 OS 기본값을 썼습니다.
+- 줄 끝은 공통 유틸의 `LineEnd.NL` 하나만 씁니다. 출력 코드에는 줄 끝 문자를 직접 쓰지 않습니다.
+- `StringUtil`, `ValueUtil`, `FileOpen`, `TableStringUtil`을 공통 유틸에 한 벌만 둡니다. 같은 동작은 합치고, 다른 동작은 메서드를 나눴습니다. `rpad`와 `lpad`는 자르지 않고 `rpadTrim`과 `lpadTrim`은 자르며, `FileOpen.openText`는 wcs의 UTF-8 판별로 읽습니다. 긴 값을 자를지는 각 도구가 정합니다(`TableStringUtil.cut`). appscan에만 필요한 설정 줄 해석은 `AppValueUtil`로 옮겼습니다.
+
+### Tested
+- `tests/wcs/compare.py`에 `--ignore-cr`를 더했습니다. 0.6.19 배포본과 wcs 출력 99개를 비교해 `\r`을 무시하면 모두 같고, 바이트 그대로 비교하면 표 줄 끝의 `\r`만 다릅니다(6개).
+- `verify.py`에 줄 끝 테스트를 더했습니다(37개 통과). 4개 제품에서 출력에 `\r`이 없고, `-Dline.separator`로 Windows 방식을 주면 모든 줄이 `\r\n`으로 끝납니다.
+- `sh tests/run.sh` 53개 통과, `python3 -I tests/samples/run.py` 13개 이전과 같음, `audit_parsers.py` 79개 통과, `MaskTest` 통과. 실제 WAR 하나의 결과 파일 12종이 0.6.19와 같습니다(SBOM은 실행마다 바뀌는 UUID와 시각만 다름).
+- 실제 Java 5 `rt.jar`로 컴파일(184개 클래스)과 실제 Java 5 실행 검증을 통과했습니다.
+
 ## v0.6.19 (2026-12-07)
 
 appscan과 wcs가 따로 갖고 있던 공통 코드를 하나로 정리하고, wcs 출력에 appscan의 토큰 마스킹을 적용한 버전입니다. 애플리케이션 분석 결과는 Oracle `oci` URL의 비밀번호를 가리는 것 말고는 v0.6.18과 같습니다.
