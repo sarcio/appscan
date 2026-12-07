@@ -4,6 +4,20 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.22 (2026-12-07)
+
+같은 앱인데 jar의 위치, 디컴파일 옵션, 입력 형식(폴더나 WAR)에 따라 판정이 달라지던 세 가지와, 디버그 출력에 jar의 MANIFEST 원문이 나오던 문제를 고친 버전입니다. 서버 설정 분석(wcs) 출력은 v0.6.21과 같습니다.
+
+### Fixed
+- 앱이 읽지 않는 jar가 권장 서버를 바꿨습니다. JPA를 쓰고 구현체가 없는 앱(`Java EE Compliant`)의 `downloads/` 폴더에 `hibernate-core-5.4.0.Final.jar`라는 이름의 jar만 넣어도 `Apache Tomcat`으로 바뀌었습니다. 이제 구현체(JPA, JAX-RS, JAX-WS, JTA, JMS), Spring과 Spring Boot 버전, 라이브러리의 Java 버전은 `WEB-INF/lib`나 `BOOT-INF/lib` 바로 아래의 jar에서만 봅니다. 클래스 충돌 검사와 같은 규칙입니다. SBOM, `libraries.csv`, 취약점 목록은 전처럼 모든 jar를 기록합니다. `WEB-INF`와 `BOOT-INF`가 없는 입력(jar만 모은 폴더)은 전처럼 모든 jar를 봅니다.
+- `--skip:classdecompile`에서 최소 Java 버전이 낮게 나왔습니다(Java 11로 컴파일한 앱이 8). 클래스 버전을 디컴파일할 때만 읽었기 때문입니다. 이제 파일 목록을 읽을 때 클래스 파일의 첫 8바이트에서 읽으므로 디컴파일 여부와 상관없이 같습니다. 폴더 입력도 WAR 입력처럼 `WEB-INF/classes` 밖의 클래스까지 봅니다. 가장 높은 버전의 클래스가 여럿이면 근거에 적는 예시는 이름순 첫 번째입니다(전에는 읽은 순서라 실행 방식에 따라 달랐음).
+- 폴더 입력의 디버그 출력(`-d`)이 jar마다 `MANIFEST.MF` 원문을 찍어, 사용자 정의 속성에 넣은 키나 비밀번호가 콘솔에 남을 수 있었습니다. 이제 jar 경로와 식별한 이름만 찍습니다.
+- `WEB-INF/examples/ibm-web-bnd.xml`처럼 하위 폴더에 든 예제 설정 파일을 WAR 입력에서만 배포 설정으로 보아, 같은 앱의 현재 서버가 폴더 입력은 `Unknown`, WAR 입력은 `WebSphere`였습니다. 이제 두 입력 모두 앱 기준 경로로 보고, 서버 전용 설정 파일은 `WEB-INF` 바로 아래에 있을 때만 인정합니다. `struts-config.xml`은 하위 폴더에 두는 경우가 많아 `WEB-INF` 아래 어디에 있어도 보며, 폴더 입력에서도 찾습니다.
+
+### Tested
+- `sh tests/run.sh`에 회귀 사례 7개를 더했습니다(모두 72개): `downloads/`의 Hibernate 이름 jar(폴더와 WAR), `--skip:classdecompile` 유무와 폴더, WAR 네 가지 실행의 최소 Java, `-d`에서 MANIFEST 사용자 정의 속성의 값, `WEB-INF/examples/`와 `WEB-INF/`의 `ibm-web-bnd.xml`(폴더와 WAR). v0.6.21 배포본에서는 5건이 실패하고 이번 버전에서 모두 통과합니다.
+- 0.6.21 배포본과 비교: wcs 출력 99개가 바이트까지 같고, 실제 WAR 하나의 결과 파일 11개가 같으며(SBOM은 UUID와 시각만 다름), `summary.pdf`는 최소 Java 근거의 예시 클래스 이름만 다릅니다. `verify.py`, audit 79개, `pdf_check`, MaskTest, 샘플 13개 통과. 실제 Java 5 컴파일(184개 클래스)과 실행 검증 통과.
+
 ## v0.6.21 (2026-12-07)
 
 서버 설정 분석(wcs) 결과를 PDF로 볼 수 있게 하고, 분석 누락이 해소로 기록되던 문제와 비밀값이 로그에 남던 문제를 고친 버전입니다. wcs 결과만 PDF로 만들 수도 있고, 애플리케이션 분석 보고서에 함께 실어 앱이 쓰는 JNDI 이름이 서버에 등록되어 있는지 대조할 수도 있습니다. 새 옵션을 쓰지 않으면 wcs 출력은 v0.6.20과 같고, 애플리케이션 분석 결과는 아래 Fixed 항목 말고는 같습니다.

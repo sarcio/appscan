@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.21)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.22)
 
 `appscan.jar` 하나로 두 가지를 합니다. 고객사에는 이 파일 하나만 가져가면 됩니다.
 
@@ -444,6 +444,8 @@ JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고,
 | `struts-config.xml` | Apache Struts 사용 |
 | `weblogic.xml` | WebLogic 사용 |
 
+이 파일들은 서버가 읽는 자리인 `WEB-INF` 바로 아래에 있을 때만 봅니다. `WEB-INF/examples/ibm-web-bnd.xml` 같은 예제 사본은 이 앱의 배포 설정이 아니므로 현재 서버 판정에 쓰지 않습니다. `struts-config.xml`만 `WEB-INF` 아래 하위 폴더에 있어도 봅니다. 폴더 입력과 WAR 입력의 결과가 같습니다.
+
 JSP와 클래스가 서버 전용 패키지의 타입을 import하면 그 서버의 전용 타입 참조로 남깁니다. WebLogic은 `weblogic.`, JBoss는 `jboss.`(Weld, JBoss Logging, RESTEasy, Netty 3, Jandex처럼 `WEB-INF/lib`에 넣어 어느 서버에서나 쓰는 `org.jboss` 라이브러리는 제외), WebSphere는 `com.ibm.websphere.`, `com.ibm.ws.`, `com.ibm.wsspi.`, `com.ibm.ejs.`, `com.ibm.isclite.`입니다(IBM JDK의 `com.ibm.jvm`이나 DB2 드라이버의 `com.ibm.db2`는 해당하지 않습니다). web.xml의 `servlet-class`, `filter-class`, `listener-class`가 이 패키지의 클래스를 가리키는 경우도 같습니다. 앱은 import하지 않고 서버가 클래스를 제공하는 경우(WebLogic의 `HttpClusterServlet`, WebSphere의 서블릿과 필터)라서 import 규칙으로는 보이지 않기 때문입니다.
 
 import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF, WebSocket, JCE별로 개수를 세고, 폐기된 Oracle JDBC 패키지도 표시합니다.
@@ -472,7 +474,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - 형식이 알려진 토큰(AWS 액세스 키 ID, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰, Slack 웹훅 주소)은 앞 4자만 남기고 `****`로 바꿉니다(`AKIA****`). 어느 규칙의 근거에 들어가든 같습니다.
 
 - `webxml.log`의 context-param과 init-param 표처럼 이름과 값을 따로 쓰는 곳에서는, 이름이 위 규칙에 맞으면(`db.password`) 값 전체를 `****`로 바꾸고, 아니면 값 안의 URL 비밀번호와 토큰을 같은 규칙으로 바꿉니다.
-- 디버그 출력(`-d`)은 읽은 파일의 내용을 찍지 않고 파일 이름, 요소 이름, 길이만 찍습니다. 이름과 떨어진 값은 비밀번호인지 알 수 없기 때문입니다. 나머지 디버그 줄도 위 규칙을 거칩니다.
+- 디버그 출력(`-d`)은 읽은 파일의 내용을 찍지 않고 파일 이름, 요소 이름, 길이만 찍습니다. jar의 `MANIFEST.MF`도 원문 대신 jar 경로와 식별한 이름만 찍습니다. 이름과 떨어진 값은 비밀번호인지 알 수 없기 때문입니다. 나머지 디버그 줄도 위 규칙을 거칩니다.
 
 정해진 형태만 바꾸므로, 다른 이름의 변수에 든 비밀번호는 그대로 남을 수 있습니다. 보고서를 밖으로 보내기 전에 확인하십시오.
 
@@ -627,13 +629,13 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 1. WebLogic 전용 타입을 import하거나 WebLogic 전용 어노테이션을 쓰거나, JSP가 원본 없이 WebLogic이 컴파일한 클래스로만 있으면 "WebLogic". 코드를 고치기 전에는 다른 서버에서 실행되지 않기 때문입니다. WebSphere 전용 타입이면 "WebSphere", JBoss 전용 타입이면 "JBoss"
 2. WebLogic이고 세션 저장소가 `replicated_if_clustered`면 Tomcat 불가(세션 클러스터 필요)
 3. web.xml에 `ejb-local-ref`가 있거나 EJB API를 import하면 Tomcat 불가(Tomcat에는 EJB 컨테이너가 없음)
-4. JPA, JAX-RS, JAX-WS, JTA, JMS API를 import하면, 그 구현체가 `WEB-INF/lib`에 없을 때만 Tomcat 불가. 구현체를 앱에 넣어 두었으면 Tomcat에서도 동작하므로 막지 않습니다. 보는 구현체: JPA는 Hibernate, EclipseLink, OpenJPA, DataNucleus, JAX-RS는 Jersey, RESTEasy, CXF, Wink, JAX-WS는 CXF, Metro, Axis2, JTA는 Atomikos, Narayana, Bitronix, JOTM, Spring 트랜잭션(`spring-tx`), JMS는 ActiveMQ, Artemis, IBM MQ, TIBCO, Qpid 클라이언트
+4. JPA, JAX-RS, JAX-WS, JTA, JMS API를 import하면, 그 구현체가 `WEB-INF/lib`(Spring Boot는 `BOOT-INF/lib`) 바로 아래에 없을 때만 Tomcat 불가. `downloads/`처럼 다른 곳에 둔 jar는 앱이 읽지 않으므로 이름이 같아도 구현체로 보지 않습니다(SBOM과 취약점 목록에는 그대로 나옵니다). 구현체를 앱에 넣어 두었으면 Tomcat에서도 동작하므로 막지 않습니다. 보는 구현체: JPA는 Hibernate, EclipseLink, OpenJPA, DataNucleus, JAX-RS는 Jersey, RESTEasy, CXF, Wink, JAX-WS는 CXF, Metro, Axis2, JTA는 Atomikos, Narayana, Bitronix, JOTM, Spring 트랜잭션(`spring-tx`), JMS는 ActiveMQ, Artemis, IBM MQ, TIBCO, Qpid 클라이언트
 5. 그 외에는 Tomcat 가능. "분석한 범위에서 배포를 막는 요소를 찾지 못했다"고 적고, 코드 수정이 필요하거나 식별하지 못한 요소 때문에 안 될 수도 있다는 문구가 붙습니다.
 
 Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으로 봅니다. 어느 쪽을 쓰는지로 대상 Tomcat 버전도 정합니다.
 
 - `javax.*`를 쓰면 Tomcat 9.0, `jakarta.*`를 쓰면 Tomcat 10.1 이상, web.xml이 Servlet 6.1이면 Tomcat 11.0입니다. 둘을 함께 쓰면 "혼용"으로 표시하고 한쪽으로 통일하라고 안내합니다. import가 없으면 web.xml 버전과 Spring Boot(2는 javax, 3은 jakarta), Spring Framework(5는 javax, 6은 jakarta) 버전을 봅니다. `javax`에서 10.1 이상으로 가려면 코드를 `jakarta`로 바꾸거나 Apache Tomcat Migration Tool for Jakarta EE로 변환해야 합니다.
-- 최소 Java 버전은 앱 클래스 파일과 `WEB-INF/lib`의 jar(jar마다 클래스 몇 개를 읽음. `module-info.class`와 `META-INF/versions/`는 제외) 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17, Spring 4는 6, Spring 3은 5)나 Tomcat(9.0은 Java 8, 10.1은 11, 11.0은 17)의 요구가 더 높으면 그쪽을 따릅니다. 근거에 어느 클래스나 jar 때문인지 적습니다.
+- 최소 Java 버전은 앱 클래스 파일과 `WEB-INF/lib`의 jar(jar마다 클래스 몇 개를 읽음. `module-info.class`와 `META-INF/versions/`는 제외) 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17, Spring 4는 6, Spring 3은 5)나 Tomcat(9.0은 Java 8, 10.1은 11, 11.0은 17)의 요구가 더 높으면 그쪽을 따릅니다. 근거에 어느 클래스나 jar 때문인지 적습니다. 클래스 버전은 파일 목록을 읽을 때 클래스 파일 머리에서 읽으므로 `--skip:classdecompile`로 디컴파일을 건너뛰어도 같은 값이 나옵니다.
 - PDF 결론 페이지의 결론 아래에 대상 Tomcat 버전, 최소 Java 버전, 각각의 근거, 배포를 막는 기능(주황색), 구현체 때문에 괜찮은 기능을 적습니다. `summary.log`에는 `TO-BE Tomcat Version`과 `Minimum Java`가 나옵니다.
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
