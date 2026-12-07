@@ -1,8 +1,20 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기 (v0.6.17)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.18)
 
-WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목을 PDF와 로그로 정리하는 도구입니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다.
+`appscan.jar` 하나로 두 가지를 합니다. 고객사에는 이 파일 하나만 가져가면 됩니다.
+
+- **애플리케이션 분석**: WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다른 WAS로 이관할 때 확인할 항목과 보안 항목을 PDF와 로그로 정리합니다. `web.xml`, `weblogic.xml`, JSP, 클래스, JAR, 프로퍼티 파일을 분석합니다. Java 7 이상.
+- **서버 설정 분석 (wcs)**: WAS와 웹 서버의 설정 파일을 읽어 호스트, JVM 옵션, 포트, 스레드, 데이터소스, 애플리케이션 구성을 표로 보여 줍니다. 오래된 서버에서도 돌도록 Java 5 이상에서 동작합니다. 따로 배포하던 wcs(v0.7.18이 마지막)를 v0.6.18부터 넣었습니다.
+
+| | 애플리케이션 분석 | 서버 설정 분석 (wcs) |
+|---|---|---|
+| 실행 | `java -jar appscan.jar -f <WAR 또는 디렉터리>` | `java -jar appscan.jar wcs -t <제품> ...` |
+| **필요한 Java** | **Java 7 이상** | **Java 5 이상** |
+| 주로 실행하는 곳 | 분석용 PC나 서버 (WAR를 복사해 와도 됨) | 설정 파일이 있는 WAS, 웹 서버 |
+| 결과 | `data/` 폴더에 PDF, 로그, CSV | 표준 출력에 표 |
+
+> **Java 버전이 다릅니다.** 서버 설정 분석은 Java 5, 6만 있는 오래된 서버에서도 실행되지만, 애플리케이션 분석은 Java 7 이상이 있어야 합니다. 서버의 Java가 5나 6이면 `wcs`로 서버 설정만 보고, 애플리케이션 분석은 WAR를 Java 7 이상이 있는 PC로 옮겨 실행합니다. Java 5나 6에서 `wcs` 없이 실행하면 Java 7 이상이 필요하다는 안내를 내고 종료 코드 `1`로 끝납니다. 실행 중인 Java는 `java -version`으로 확인합니다.
 
 이 저장소는 배포 파일(`appscan.jar`)과 사용 문서를 제공합니다.
 
@@ -17,7 +29,11 @@ WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다
 - [변경 이력](#변경-이력)
 - [관련 문서](#관련-문서)
 
+각 장은 애플리케이션 분석, 서버 설정 분석 순서로 나눠 적습니다.
+
 ## 주요 기능
+
+### 애플리케이션 분석
 
 - WAR 파일이나 배포 디렉터리를 읽어 WAS 이관 시 확인할 항목을 정리합니다.
 - 클래스 파일을 디컴파일해 소스 코드 없이 분석할 수 있습니다.
@@ -33,11 +49,63 @@ WAR 파일이나 압축을 푼 웹 애플리케이션 디렉터리를 읽어 다
 - 한글 폰트를 포함한 PDF 보고서와 텍스트 로그를 생성합니다.
 - 필요한 라이브러리와 한글 폰트를 포함한 단일 JAR 파일로 실행합니다.
 
+### 서버 설정 분석 (wcs)
+
+- Apache HTTP Server, nginx, Tomcat, JEUS, WebtoB, WebLogic, WebSphere, iPlanet의 설정을 분석합니다.
+- 포트, 스레드 풀, 데이터소스, 애플리케이션 구성을 콘솔 표로 출력합니다.
+- httpd의 mod_jk 로드밸런서는 분배 비율, 세션 고정, 장애 전환, 재시도, 복구 규칙을 설정값과 함께 문장으로 풀어 보여줍니다.
+- nginx는 `-url`로 요청 URL이 가는 server와 location, 결과를 보여주고, `-diff`로 설정을 바꾸기 전후에 결과가 달라지는 URL을 찾습니다.
+- `-p`로 지정한 프로세스의 JVM 옵션과 APM 도구 정보를 읽습니다.
+- 일부 제품은 기본값을 `(default)`로 구분하고, 확인이 필요한 설정을 Check 표에 표시합니다.
+- 비밀번호, 시크릿, 암호화된 값은 값 대신 설정 여부를 표시합니다. JVM 옵션이나 URL 안에 적힌 비밀값도 가립니다.
+
+이럴 때 씁니다.
+
+- 처음 맡은 서버의 구성을 빠르게 파악할 때: 설정 파일을 하나씩 열지 않고 포트, 스레드, 데이터소스, 애플리케이션을 한 번에 봅니다.
+- APM 도입이나 성능 점검 전에 사전 조사를 할 때: JVM 옵션, 메모리, 사용 중인 APM 도구를 함께 확인합니다.
+- 점검 보고서나 인수인계 문서를 쓸 때: 표 형태 출력을 그대로 옮겨 쓸 수 있습니다.
+- 여러 서버의 설정을 비교할 때: 같은 형식으로 출력하므로 차이를 찾기 쉽습니다.
+- 장애 대응 중 설정을 확인할 때: 설치 없이 jar 하나로 바로 실행하고, 설정 파일은 바꾸지 않습니다.
+
 ## 요구사항
 
-- Java 7 이상 (Java 8과 Java 17에서 확인)
+두 기능의 Java 요구사항이 다릅니다.
+
+| 기능 | 필요한 Java | 확인한 Java | Java 5, 6에서 실행하면 |
+|---|---|---|---|
+| 애플리케이션 분석 (`-f`) | **Java 7 이상** | Java 8, 17 | 실행하지 않고 "appscan needs Java 7 or later" 안내, 종료 코드 `1` |
+| 서버 설정 분석 (`wcs`) | **Java 5 이상** | 실제 Java 5(1.5.0_14), Java 6, 7, 17 | 정상 실행 |
+
+서버 설정 분석은 외부 라이브러리가 필요 없습니다. 서버에 여러 Java가 있으면 경로를 지정해 실행할 수 있습니다(`/usr/java/jdk1.8/bin/java -jar appscan.jar -f ...`).
+
+### 서버 설정 분석 지원 제품
+
+`-t`로 제품을 고르고(기본 `httpd`), 제품마다 설정 파일 하나(`-f`)나 설치 디렉터리(`-sd`)를 줍니다.
+
+| `-t` | 제품 | 입력 | 읽는 파일 |
+|---|---|---|---|
+| `httpd` | Apache HTTP Server 2.2, 2.4 | `-f httpd.conf 경로` | `httpd.conf`와 `Include`, `IncludeOptional` 파일 |
+| `tomcat` | Apache Tomcat 7 ~ 10.1 | `-sd CATALINA_BASE` 또는 `-f server.xml 경로`, 설치본이 따로 있으면 `-home CATALINA_HOME` | `conf/server.xml`, `bin/setenv.sh`, `lib/catalina.jar`(버전) |
+| `jus7`, `jus8` (`jeus7`, `jeus8`) | TmaxSoft JEUS 7, 8 | `-sd` 도메인 디렉터리 또는 `-f domain.xml` | `config/domain.xml` |
+| `jus6` (`jeus6`) | TmaxSoft JEUS 5, 6 | `-sd` 노드 디렉터리(`JEUS_HOME/config/노드 이름`) | `JEUSMain.xml`, servlet 엔진마다 `노드_servlet_엔진/WEBMain.xml` |
+| `webtob5` (`webtob`) | TmaxSoft WebtoB 5 | `-f http.m 경로` 또는 `-sd WEBTOB_HOME` | `config/http.m` |
+| `nginx` | nginx | `-f nginx.conf 경로`, `-f nginx -T 출력 파일` 또는 `-sd` 설정 디렉터리(`/etc/nginx`, nginx 설치 디렉터리) | `nginx.conf`와 `include`한 파일 |
+| `wls12`, `wls14` (`weblogic12`, `weblogic14`) | Oracle WebLogic 12c, 14c | `-sd` 도메인 디렉터리 또는 `-f config.xml` | `config/config.xml`, `config/jdbc/*-jdbc.xml`, `bin/setDomainEnv.sh` |
+| `wls9` (`weblogic9`) | Oracle WebLogic 9 이상 | `-sd` 도메인 디렉터리 | `config/config.xml`과 JDBC 설정 |
+| `wls8` (`weblogic8`) | Oracle WebLogic 8 | `-sd` 도메인 디렉터리 | `config.xml` |
+| `wsp85` (`websphere85`, `wsp8`) | IBM WebSphere 8.0, 8.5 | `-sd` 프로파일 디렉터리(또는 `config`, 셀 디렉터리) | `cells/*/` 아래 `cell.xml`, `security.xml`, `variables.xml`, `resources.xml`, `nodes/*/serverindex.xml`, `servers/*/server.xml`, `clusters`, `applications` |
+| `wsp6` (`websphere6`) | IBM WebSphere 6 | `-sd` 서버 디렉터리 | `server.xml`, `serverindex.xml`, `resources.xml` |
+| `ipl6` (`iplanet6`) | iPlanet (Sun Web Server) 6 | `-sd` 인스턴스 디렉터리 | `config/server.xml`, `config/magnus.conf`, obj 파일 |
+| `ipl7` (`iplanet7`) | iPlanet (Sun Web Server) 7 | `-sd` 인스턴스 디렉터리 | `config/server.xml`, obj 파일 |
+| `java_process` | 실행 중인 Java 프로세스 | 없음(모든 Java 프로세스) 또는 `-p PID` | `ps`로 읽은 명령줄: 제품, Java 경로와 버전, 힙, GC 옵션, CLASSPATH, 시스템 속성 |
+| `host` | wcs를 실행한 서버의 사양 | 없음 | 호스트 이름, OS, CPU 모델, 물리 코어, 논리 CPU, 메모리 |
+| `process` | 실행 중인 프로세스의 상태 | `-p PID` | PID, 부모 PID, 계정, 상태, 경과 시간, CPU 사용률, RSS, 명령 |
 
 ## 사용법
+
+### 애플리케이션 분석
+
+Java 7 이상이 필요합니다.
 
 ```sh
 java -jar appscan.jar -f <WAR 파일 또는 디렉터리> [옵션]
@@ -53,7 +121,83 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 
 ```
 
+### 서버 설정 분석 (wcs)
+
+Java 5 이상에서 실행됩니다. 첫 인자로 `wcs`를 주고 그 뒤에 옵션을 적습니다. 예전 `wcs.jar`와 옵션, 결과가 같으므로 `java -jar wcs.jar ...`를 `java -jar appscan.jar wcs ...`로 바꾸면 됩니다.
+
+Apache httpd:
+
+```sh
+java -jar appscan.jar wcs -t httpd -f /etc/httpd/conf/httpd.conf
+
+```
+
+WebLogic 9 (도메인 디렉터리를 주면 `config/config.xml`을 읽습니다):
+
+```sh
+java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain
+
+```
+
+결과는 표준 출력으로 나오므로 파일로 저장할 수 있습니다.
+
+```sh
+java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain > result.txt
+
+```
+
+#### 제품별 실행 예
+
+```sh
+java -jar appscan.jar wcs -t httpd   -f /etc/httpd/conf/httpd.conf                       # Apache 2.2, 2.4
+java -jar appscan.jar wcs -t httpd   -f /opt/lena/servers/web01/conf/httpd.conf          # LENA (env.sh 자동, -env 로 지정 가능)
+java -jar appscan.jar wcs -t tomcat  -sd /opt/tomcat                                      # Tomcat 7 ~ 10.1 (-f server.xml 도 가능)
+java -jar appscan.jar wcs -t tomcat  -sd /srv/tomcat/inst1 -home /opt/tomcat              # 설치본(CATALINA_HOME)을 여러 인스턴스가 공유
+java -jar appscan.jar wcs -t jus8    -sd /opt/tmax/jeus8/domains/jeus_domain              # JEUS 7, 8 (jus7도 같음)
+java -jar appscan.jar wcs -t webtob5 -f /opt/tmax/webtob/config/http.m                    # WebtoB 5
+java -jar appscan.jar wcs -t nginx   -f /etc/nginx/nginx.conf                              # nginx
+sudo nginx -T > nginx-T.txt 2>&1; java -jar appscan.jar wcs -t nginx -f nginx-T.txt       # nginx -T 출력
+java -jar appscan.jar wcs -t nginx   -f /etc/nginx/nginx.conf -url https://example.com/pay # 이 URL이 가는 location
+java -jar appscan.jar wcs -t nginx   -f old/nginx.conf -diff new/                        # 변경 전후로 결과가 달라지는 URL
+java -jar appscan.jar wcs -t wls14   -sd /u01/domains/mydomain                            # WebLogic 12, 14 (wls12도 같음)
+java -jar appscan.jar wcs -t wsp85   -sd /opt/IBM/WebSphere/AppServer/profiles/AppSrv01   # WebSphere 8.0, 8.5
+java -jar appscan.jar wcs -t host                                                         # 이 서버의 사양(OS, CPU, 메모리)
+java -jar appscan.jar wcs -t process -p 12345                                             # 프로세스 상태만
+java -jar appscan.jar wcs -t tomcat  -sd /opt/tomcat --host-info -p 12345                 # 설정, 서버 사양, 프로세스 상태를 함께
+
+```
+
+위 경로는 예시입니다. 실행할 때 서버의 실제 경로를 지정합니다. `-sd`는 해당 제품의 설치 또는 도메인 디렉터리입니다.
+
+`-f`나 `-sd`를 생략하면 경로를 물어봅니다. 스크립트에서는 경로를 명시해야 합니다.
+
+실행 중인 WAS의 JVM 옵션, 메모리, 인코딩, APM 도구 사용 여부까지 같이 보려면 프로세스 ID를 줍니다.
+
+```sh
+java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
+
+```
+
+(`-p` 없이 실행하면 JVM과 APM 표는 비어 있고 `N/A`로 나옵니다.)
+
+#### 제품별 처리 방식
+
+- **Apache 2.4**: `Include`, `IncludeOptional`은 와일드카드와 디렉터리를 펼치고, 상대 경로는 `ServerRoot`를 기준으로 찾습니다. `httpd.conf`가 `ServerRoot` 밖에 있으면(다른 서버에서 복사한 파일) `httpd.conf`가 있는 폴더와 그 상위 폴더에서 먼저 찾습니다. 이때 절대 경로라도 그 경로에 파일이 없고 원래 `ServerRoot`로 시작하면(`Include /etc/httpd/conf.d/*.conf`) 복사본 폴더에서 찾습니다. 지시자와 값은 공백이나 탭으로 구분하고, 섹션은 깊이에 상관없이 읽어 3단계보다 깊은 섹션은 두 번째 부모 열에 이어 붙입니다. 분석하지 못한 줄이 있으면 나머지를 읽은 뒤 종료 코드 `1`로 끝납니다. `${NAME}`은 파일의 `Define`, 시작 스크립트의 변수, 실행한 셸의 환경 변수 순서로 찾아 치환하고, 어디에도 없으면 그대로 두고 경고합니다. `Include`는 Apache처럼 그 자리에서 읽으므로, include된 파일의 `Define`은 그 아래 줄부터 적용됩니다. 서로를 include하는 경우는 한 번만 읽습니다. `<If>`, `<IfDefine>` 같은 조건 구역은 평가하지 않고 안의 지시자를 그대로 보여줍니다.
+- **Apache 시작 스크립트 변수**: LENA처럼 `Include ${INSTALL_PATH}/conf/extra/httpd-ssl.conf`, `Listen ${SERVICE_PORT}`의 값을 시작 스크립트가 정하는 경우, `httpd.conf` 폴더의 상위 폴더에 있는 `env.sh`(LENA, 이어서 `bin/customenv.sh`), 같은 폴더의 `env.sh`나 `envvars`(Debian, Ubuntu), 상위 폴더의 `bin/envvars`(Apache 빌드) 중 처음 찾은 파일을 읽습니다. 다른 파일이면 `-env`로 지정합니다. `export NAME=값`, `${X}`, `${X:-기본값}`, 따옴표, `` `expr ${A} + N` ``을 처리하고, `cd ...; pwd`, `` `hostname` `` 같은 명령이나 `if` 블록 안의 값은 실행하거나 짐작하지 않고 그대로 두며, 대입한 파일과 줄을 `value not known` 경고로 알려줍니다. 어디에도 대입이 없는 변수는 `not defined`로 알려줍니다. 다른 서버에서 복사한 설정이면 이 PC에 없는 절대 경로(`/engn/servers/WEB_8080/conf/extra/*.conf`)를 경로 뒷부분(`extra/*.conf`)으로 복사본 폴더에서 찾습니다.
+- **Apache 요약 표**: 지시자 목록 뒤에 Listen(어느 `IfModule` 안인지 포함), VirtualHost(ServerName, ServerAlias, DocumentRoot, SSL 인증서, 적용되는 SSLProtocol), Log, WAS connection 표를 보여줍니다. WAS connection 표는 `ProxyPass`(`<Location>` 안의 형식 포함), `BalancerMember`, `JkMount`, `RewriteRule [P]`와 `JkMountFile`(uriworkermap.properties)의 매핑을 모으고, `JkWorkersFile`(기본 `conf/workers.properties`)을 읽어 JK worker 표(type, host:port, balance_workers)를 만듭니다. 여러 줄로 나눠 쓴 `balance_workers`, `worker.list`는 mod_jk처럼 이어 붙이고, `reference`로 물려받은 값도 반영합니다. `worker.list`의 lb worker마다 JK load balancing 표(멤버, route, 분배 비율, 상태)와 JK behavior 표(분배 방식, 세션 고정, 세션의 서버가 죽었을 때, 재시도 횟수, 복구 시점, 서버가 내려갔을 때 기다리는 시간, CPing, 응답 지연, 유휴 연결)를 보여줍니다. 기본값은 mod_jk 1.2.44 이후 기준이며, 실제 mod_jk 1.2.49의 status worker와 Tomcat 두 대로 장애 전환, 복구를 확인했습니다. Check 표는 workers 파일에 없는 worker를 쓰는 `JkMount`, `BalancerMember`가 없는 `balancer://`, 그리고 `sticky_session_force=true`, `socket_connect_timeout` 없음(서버가 내려간 직후 요청이 약 75초 기다림), 활성 멤버 하나뿐, `max_reply_timeouts` 없는 `reply_timeout`, 같은 route, 멤버가 아닌 redirect를 알려줍니다.
+- **Tomcat**: `server.xml`의 Connector(스레드, acceptCount, TLS, AJP), Executor, Resource(데이터소스), Host, Valve, Context를 보여주고, 기본값을 쓰는 항목은 `(default)`로 표시합니다. `-sd`를 주면 `conf/context.xml`과 `server.xml`에 선언된 Engine과 Host의 `conf/ENGINE/HOST/*.xml`(Host에 `xmlBase`가 있으면 그 폴더)의 Resource, `bin/setenv.sh`의 `JAVA_OPTS`, `lib/catalina.jar`의 버전도 읽습니다. Tomcat이 읽지 않는 폴더(예: 백업으로 둔 `conf/unused/`)는 읽지 않습니다. 버전이 들어 있는 `lib/catalina.jar`는 `CATALINA_HOME`에서 읽습니다. `CATALINA_HOME`은 `-home`, `CATALINA_BASE` 자체(jar가 있으면), `CATALINA_BASE/bin`의 스크립트에 적힌 `CATALINA_HOME=`, 실행한 셸의 환경 변수 순서로 찾고, 어디서 찾았는지 함께 표시합니다. 찾지 못하면 Version 행에 이유를 표시합니다. `setenv.sh`는 Tomcat처럼 `CATALINA_BASE/bin`에 없으면 `CATALINA_HOME/bin`에서 읽습니다. Resource 표의 `defined in` 열이 정의된 파일을 알려줍니다. TLS 열은 `SSLEnabled="true"`일 때만 `on`이고, `scheme`과 `secure`는 extra 열에 적힌 값 그대로(`scheme=https secure=true`) 보여줍니다. Server의 `shutdown` 명령은 종료 포트의 비밀번호 역할을 하므로 기본값(`SHUTDOWN`)인지만 표시하고, 직접 정한 값은 `(custom, hidden)`으로 가립니다. 요약 표 외에 파일에 명시한 값만 모은 Connector settings(포트별 `keepAliveTimeout`, `maxPostSize`, `maxHttpHeaderSize`, `maxHeaderCount`, `proxyName`, `proxyPort` 등 13개), Executor settings(이름별 `maxQueueSize`, `maxIdleTime`, `threadPriority` 등 6개), Host settings(이름별 `deployOnStartup`, `deployIgnore`, `xmlBase` 등 7개) 표를 보여줍니다. 지정하지 않은 항목은 나오지 않습니다.
+- **WebLogic 12, 14**: `config.xml`에는 기본값이 적혀 있지 않아 값이 없으면 `(default)`로 표시합니다. 동적 클러스터의 서버는 `config.xml`에 개별로 나오지 않아 클러스터 줄에 크기와 최대 개수, 템플릿, 접두어로 보여줍니다. 서버의 네트워크 채널과 공유 라이브러리도 표로 보여줍니다. SSL은 `<ssl>`에 `<enabled>true</enabled>`가 있을 때만 켜진 것으로 표시합니다. JVM 옵션은 `server-start`의 인자와 `bin/setDomainEnv.sh`의 해당 줄을 텍스트로 보여주며 실행 시점의 최종 값은 아닙니다.
+- **WebSphere 8.5**: `variables.xml`의 `${변수}`를 서버, 노드, 셀 순서로 치환합니다. 데이터소스 사용자는 `security.xml`의 별칭에서 찾습니다. 데이터소스는 셀, 클러스터, 노드, 서버 범위의 `resources.xml`을 모두 읽고, 노드의 호스트 이름은 `serverindex.xml`에서 읽습니다.
+- **nginx -T 출력**: `nginx -T`는 nginx가 실제로 읽은 모든 설정 파일을 한 파일로 내보냅니다. 이 출력을 `-f`로 주면 자동으로 알아보고, `include`를 디스크 대신 출력 안의 파일에서 찾습니다. 복사, 심볼릭 링크, 권한 문제가 없어 운영 서버에서 가장 정확한 방법입니다. `nginx -T`는 인증서 파일까지 열어 검사하므로 root로 실행해야 합니다(`sudo nginx -T`). 실패한 출력을 주면 원인과 실행 방법을 알려주고 종료합니다.
+- **nginx**: `include`는 그 자리에서 읽고 와일드카드를 펼치며, 상대 경로는 `nginx.conf`가 있는 폴더를 기준으로 찾습니다. 다른 서버에서 복사한 설정이면 `include /etc/nginx/conf.d/*.conf` 같은 절대 경로를 복사본 폴더에서 찾고, 복사본 밖을 가리키는 심볼릭 링크(예: `sites-enabled/default`)는 경고하고 건너뜁니다. 결과는 Main, HTTP, Server, Location, Security header, Upstream, Stream server 표로 보여주고, 파일에 없는 값은 nginx 문서의 기본값을 `(default)`로 표시합니다. Server 표에는 `server_name`을 여러 줄로 나눠 적어도 모든 이름을 적힌 순서대로 보여주고, 다른 표에서는 서버를 첫 이름과 포트(예: `example.com:443`)로 구분합니다. `ssl_protocols`와 `add_header`는 서버마다 실제로 적용되는 값(server에 없으면 http 값)으로 판단합니다. Location 표는 `deny`, `internal`, server 안의 `if` 블록에 있는 `return`(certbot의 80 포트 리다이렉트)도 보여줍니다. 여러 서버가 include한 스니펫은 서버마다 읽지만 `files read`에는 한 번만 셉니다. Check 표는 `server_tokens`가 꺼져 있지 않은 경우, `autoindex on`, SSL 서버가 받는 TLSv1과 TLSv1.1, 인증서 없는 `ssl` 리스너, upstream이 아닌 이름으로 보내는 `proxy_pass`, HSTS 헤더가 없는 SSL 서버(리다이렉트만 하는 서버 제외), 자체 `add_header`가 있어 서버의 보안 헤더를 물려받지 못하는 location을 알려줍니다. `if`, `map` 같은 조건과 변수는 평가하지 않습니다.
+- **nginx 요청 경로(`-url`, `-diff`)**: `-url`은 URL이 가는 server 블록, location, 결과(`proxy_pass`와 upstream 서버, `return`, 정적 파일, 301 리다이렉트)와 그렇게 정한 설정 줄을 Request routing 표로 보여줍니다. server는 포트, 정확한 이름, 가장 긴 앞 와일드카드, 가장 긴 뒤 와일드카드, 첫 정규식, `default_server` 순서로, location은 `=`, 가장 긴 접두사와 중첩 location, `^~`, 첫 정규식 순서로 nginx와 같이 고릅니다. `proxy_pass`가 있는 `location /pay/`는 `/pay` 요청을 `/pay/`로 301 리다이렉트한다는 것도 반영합니다. `-diff`는 `-f`나 `-sd`의 설정을 변경 전, `-diff`의 파일이나 폴더를 변경 후로 보고, 두 설정의 location과 server_name에서 만든 URL(`/pay/`에서 `/pay`, `/pay/`, `/pay/x` 등)과 `-url`로 준 URL 중 결과가 달라지는 것을 Routing changes 표로 보여줍니다. 같은 이유로 바뀐 URL은 하나로 묶고 개수를 표시하며, `-d`를 붙이면 비교한 모든 URL을 보여줍니다. 실제 nginx 1.27과 결과를 비교해 확인했습니다. `rewrite`, `if`, `try_files`, `error_page`는 따라가지 않고 "not followed"로 표시하며, `listen`의 IP 주소는 비교하지 않습니다.
+- **WebtoB 5**: `*NODE`, `*SVRGROUP`, `*SERVER`, `*URI`, `*ALIAS`, `*LOGGING` 등을 읽고 알 수 없는 구역은 그대로 보여줍니다. 속성 이름의 대소문자는 구분하지 않습니다.
+- **비밀값**: 비밀번호, 시크릿, 암호화된 값은 출력하지 않고 설정 여부만 `(set, hidden)`으로 표시합니다. JVM 옵션, URL, 속성 목록처럼 긴 값 안에 적힌 `...password=값`, `secret=값`, `://사용자:비밀번호@`는 값만 `(hidden)`으로 가립니다. 이름에 password, secret, pwd가 들어가면 비밀값이 아니어도 가려질 수 있습니다.
+- **문자셋**: 설정 파일은 UTF-8로 읽을 수 있으면 UTF-8로, 아니면 실행 환경의 기본 문자셋이나 MS949로 읽습니다.
+
 ## 실행 옵션
+
+### 애플리케이션 분석
 
 | 옵션 | 설명 |
 |---|---|
@@ -70,7 +214,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
 
-### 종료 코드
+#### 종료 코드
 
 | 코드 | 의미 |
 |---|---|
@@ -80,7 +224,31 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
+### 서버 설정 분석 (wcs)
+
+`java -jar appscan.jar wcs` 뒤에 적습니다.
+
+| 옵션 | 설명 |
+|---|---|
+| `-h`, `--help` | 도움말 |
+| `-t`, `--type` | 제품 종류 ([지원 제품](#서버-설정-분석-지원-제품) 표, 기본 `httpd`) |
+| `-f`, `--filename` | 설정 파일 경로 (httpd, nginx, tomcat, jus7, webtob5, wls12) |
+| `-sd`, `--serverdirectory` | 서버, 도메인, 프로파일 디렉터리 |
+| `-home`, `--homedirectory` | Tomcat의 `CATALINA_HOME`이 `CATALINA_BASE`(`-sd`)와 다를 때 설치 디렉터리 |
+| `-env`, `--envfile` | httpd의 `${변수}` 값을 정하는 시작 스크립트 파일(`env.sh`, `envvars`). 없으면 자동으로 찾습니다 |
+| `-p`, `--pid` | 이 서버의 프로세스 ID. 결과 끝에 Local process snapshot 표(상태, 경과 시간, CPU 사용률, RSS)를 붙이고, wls8, wls9, wsp6은 JVM 옵션, 메모리, APM 정보도 읽습니다. PID가 없거나 읽을 권한이 없으면 경고하고 설정 분석 결과는 그대로 보여줍니다 |
+| `--host-info` | 결과 앞에 이 서버의 사양(Local host 표)을 붙입니다 |
+| `-url`, `--url` | nginx: 이 URL이 가는 server, location, 결과. 여러 번 줄 수 있습니다 (`http://host/path`, `https://host:8443/path`, `/path`) |
+| `-diff`, `--diff` | nginx: 변경 후 설정 파일이나 폴더. `-f`, `-sd`의 설정과 비교해 결과가 달라지는 URL을 보여줍니다 |
+| `-o`, `--output` | 콘솔에 출력 (기본 동작과 같아 생략해도 됩니다) |
+| `-twk`, `--tablewidthkey` / `-twv`, `--tablewidthvalue` | 표의 키 칸, 값 칸 너비 (기본 40, 70) |
+| `-d`, `--debug` | 디버그 로그 |
+
+`-url`과 `-diff`를 nginx가 아닌 제품에 주면 종료 코드 `2`, `-diff` 경로가 없으면 종료 코드 `1`로 끝납니다. `-ws`, `-wp`(웹 서버로 결과 보기)는 비활성화되어 있어 지정하면 오류로 종료합니다. 알 수 없는 옵션이나 제품, 누락된 옵션 값, 잘못된 PID와 표 너비는 종료 코드 `2`로 알려줍니다. `-f`나 `-sd`로 준 경로가 없으면 종료 코드 `1`, 경로를 묻는 입력이 끊기면(파이프, 스크립트) 종료 코드 `2`로 끝납니다. PID와 표 너비에는 양의 정수를 지정합니다. `-`로 시작하는 상대 파일 경로에는 `./`를 붙입니다.
+
 ## 결과
+
+### 애플리케이션 분석
 
 실행한 위치의 `data/<밀리초 시각>_<이름>/` 폴더에 만들어집니다. `<이름>`은 입력 경로의 마지막 요소입니다(`shop/`, `./shop`, `/u01/apps/shop` 모두 `shop`).
 
@@ -102,7 +270,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 | `weblogic.log` | weblogic.xml 분석 결과 (WebLogic인 경우) |
 | `baseline.csv` | `--baseline`을 준 경우만. 항목마다 상태(resolved, remaining, new, unverified), 규칙 ID, 유형, 파일, 이번 줄 번호, 이전 줄 번호, 근거, 권장 조치 |
 
-### PDF 결론 페이지와 이슈 상세
+#### PDF 결론 페이지와 이슈 상세
 
 표지 다음 장인 결론 페이지("결론과 먼저 할 일")만 읽어도 권장 환경을 알고 먼저 열어볼 파일 하나를 고를 수 있게 구성합니다. 위에서 아래로 다음 순서입니다.
 
@@ -117,7 +285,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 
 이슈 상세는 규칙마다 제목(예: "요청값 출력 3 건")과 조치를 한 번 적고, 그 아래 표에 위치(파일:줄)와 근거를 파일과 줄 순서로 나열합니다. 같은 파일의 두 번째 위치부터는 줄 번호(`:19`)만 적고, 표가 다음 페이지로 넘어가면 파일 경로를 다시 적습니다. http와 https처럼 유형이 나뉘어도 규칙이 같으면 한 묶음입니다. 보안 규칙은 근거(CWE, OWASP)를 조치 위에 따로 적습니다.
 
-### 이전 결과와 비교
+#### 이전 결과와 비교
 
 이관 작업을 하면서 앱을 다시 분석할 때 `--baseline`에 이전 실행의 `findings.csv`를 주면, 남은 작업이 어떻게 바뀌었는지 보여 줍니다.
 
@@ -140,7 +308,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - 비교는 종료 코드에 영향을 주지 않습니다.
 - 근거 문장은 버전마다 달라질 수 있으므로 같은 버전의 appscan으로 만든 `findings.csv`와 비교하는 것이 정확합니다.
 
-### 분석 상태
+#### 분석 상태
 
 요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 결론 페이지에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
 
@@ -152,7 +320,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면, 보고서 문장은 "없다" 대신 "분석한 범위에서 발견되지 않았다"고 쓰고 빠진 클래스 수를 함께 적습니다.
 - 하드코딩된 IP는 IP가 나온 파일 수(프로퍼티, JSP, 클래스별), 서로 다른 IP 수, 전체 출현 횟수를 따로 셉니다. 한 줄에 IP가 여러 개 있으면 모두 셉니다.
 
-### 분석 항목
+#### 분석 항목
 
 - **파일 구성**: 확장자별 파일 수, JSP와 클래스 수, 심볼릭 링크 수
 - **현재 서버(AS-IS)**: 서버 전용 설정 파일로 정합니다. `WEB-INF/weblogic.xml`이 있으면 WebLogic, `ibm-web-bnd`나 `ibm-web-ext`(`.xmi`, `.xml`)가 있으면 WebSphere, 둘 다 없으면 `Unknown`. 권장 서버(TO-BE)는 이와 별개로 코드가 무엇에 기대는지로 정합니다([Tomcat 배포 가능 여부](#tomcat-배포-가능-여부))
@@ -166,7 +334,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - **jar**: `WEB-INF/lib`의 jar마다 `MANIFEST.MF`의 `Specification-Title`, `Implementation-Title`, `Extension-Name` 순서로 설명을 읽습니다. Gauce, OZ Report, MiPlatform, ActiveMQ와 모니터링 에이전트 Scouter, Jennifer는 따로 표시합니다.
 - **설정 파일**: 애플리케이션 안의 모든 `.properties`, `.xml`, `.yml`, `.yaml`, `.ini` 파일에서 IP와 이슈 규칙을 찾습니다. YAML은 들여쓰기로 된 키를 이어 붙여(`app:` 아래 `partner:` 아래 `url:`은 `app.partner.url`) 그 키를 읽는 코드를 찾는 데 씁니다.
 
-#### 접근 제한과 세션
+##### 접근 제한과 세션
 
 누가 어떤 URL을 부를 수 있는지와 세션 쿠키 보호 설정을 PDF의 `Access Control and Session` 절과 `access.csv`에 정리합니다. 행마다 설정 파일에서 읽은 사실과, 이관 후 확인할 검수 항목(예: "일반 사용자로 POST 요청 시 거부되는지 확인")을 함께 적습니다.
 
@@ -193,7 +361,7 @@ Shiro와 Spring Security는 위에서부터 처음 맞는 규칙 하나만 적�
 - HttpOnly, Secure 선언이 없으면 Tomcat 기본값(HttpOnly 켜짐, Secure는 HTTPS로 받은 요청일 때만)과, TLS를 프록시에서 끝낼 때 필요한 설정을 적습니다.
 - XML은 DTD나 외부 엔티티를 받지 않고 읽습니다.
 
-#### 애플리케이션 구조
+##### 애플리케이션 구조
 
 디컴파일한 클래스와 JSP로 애플리케이션 자체의 구조를 정리해 PDF의 `Application Structure` 절과 `structure.csv`에 넣습니다. 이관 작업과 보안 이슈가 어느 패키지에 몰려 있는지 보는 용도입니다.
 
@@ -202,7 +370,7 @@ Shiro와 Spring Security는 위에서부터 처음 맞는 규칙 하나만 적�
 - 클래스와 JSP가 300개를 넘으면 PDF에는 패키지와 폴더까지만 싣고, 전체는 `structure.csv`에 둡니다. `structure.csv`의 `uses` 열에 패키지마다 import하는 애플리케이션의 다른 패키지가 있습니다.
 - 역할은 어노테이션과 클래스 이름으로 나눕니다. Controller(`@Controller`, `@RestController`, Struts Action), Servlet, Filter(필터, 리스너, 인터셉터), Service(`@Service`, `*Service`), Repository(`@Repository`, `@Mapper`, `*Dao`, `*Mapper`), Entity(`@Entity`), DTO(`*Dto`, `*VO`), Config(`@Configuration`, `@SpringBootApplication`), Component(`@Component`), 그 밖은 Other입니다.
 
-#### 이슈 규칙
+##### 이슈 규칙
 
 JSP, 클래스, 프로퍼티와 XML의 각 줄에서 아래 문자열을 찾고, 걸리면 파일과 줄 번호와 함께 `issue.log`에 남깁니다. 규칙은 서로 따로 검사하므로 한 줄이 여러 이슈에 걸릴 수 있습니다(예: JDBC 접속 문자열과 JNDI lookup이 같은 줄에 있는 경우). 클래스의 줄 번호는 디컴파일한 소스 기준입니다.
 
@@ -238,7 +406,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 이슈의 권장 조치는 유형마다 정해 둔 문장으로, 끝나면 무엇을 확인하면 되는지(예: JNDI lookup이면 "대상 WAS에 같은 이름으로 리소스를 등록하고 배포 후 조회 성공 확인")를 적습니다. `findings.csv`의 신뢰도는 실제 이관 작업일 가능성입니다. 문자열 `EJB`만 일치한 경우는 `low`로, 실제 lookup 호출이나 EJB 사용과 구분됩니다.
 
-#### 클래스 충돌
+##### 클래스 충돌
 
 어느 클래스가 로드되는지는 서버의 클래스 로더가 정합니다. Tomcat은 `WEB-INF/classes`를 `WEB-INF/lib`의 jar보다 먼저 읽고, jar끼리는 읽는 순서를 정해 두지 않습니다. WebLogic(`prefer-web-inf-classes`)이나 WebSphere(클래스 로더 순서 PARENT_LAST)에서 설정으로 맞춰 두었던 순서가 Tomcat에서는 달라질 수 있어서, 같은 이름의 클래스가 여러 곳에 있으면 이관 후 다른 클래스가 쓰일 수 있습니다.
 
@@ -247,7 +415,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - 내용이 다르면 놓인 곳의 조합마다 한 건으로 `CLASS-CONFLICT`(이관 항목)에 올립니다. 근거에 두 경로, 식별한 Maven 좌표, 클래스 수와 예시 이름을 적고, 같은 라이브러리의 두 버전이면 그렇다고 적습니다(예: `commons-logging` 1.2와 1.3.4).
 - `commons-logging`과 그것을 대신하는 `jcl-over-slf4j`나 `spring-jcl`, `aopalliance`와 그 클래스를 담은 `spring-aop`, 같은 표준 API의 다른 배포판(`geronimo-*_spec`와 `jakarta.*-api`)처럼 알려진 조합은 어느 쪽을 빼면 되는지 권장 조치에 적습니다.
 
-#### 접속 정보 마스킹
+##### 접속 정보 마스킹
 
 검출은 원문으로 하지만, `issue.log`, `findings.csv`, PDF, 디버그 출력에 쓰는 근거에서는 접속 정보를 `****`로 바꿉니다.
 
@@ -259,7 +427,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 정해진 형태만 바꾸므로, 다른 이름의 변수에 든 비밀번호는 그대로 남을 수 있습니다. 보고서를 밖으로 보내기 전에 확인하십시오.
 
-#### 보안 점검
+##### 보안 점검
 
 보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 라이브러리 취약점(jar와 JavaScript), 코드와 설정의 취약 패턴, 요청값의 흐름, 배포물에 남은 키를 봅니다. 결과는 PDF의 `Security` 절과 결론 페이지 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`, `javascript.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
 
@@ -276,7 +444,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-11-30 기준 1,810건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
 - **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-03 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
 
-##### 취약점 데이터 갱신 (`--vulndb`)
+###### 취약점 데이터 갱신 (`--vulndb`)
 
 jar에 넣은 데이터는 그 버전을 만든 날 기준이라, 그 뒤에 공개된 취약점은 들어 있지 않습니다. 새 jar를 기다리지 않고 최신 데이터로 대조하려면 아래 두 파일을 받아 `--vulndb`로 지정합니다. 로그인이나 API 키는 필요 없습니다.
 
@@ -381,7 +549,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 
 주석 줄은 보지 않습니다(개인키와 토큰은 주석에서도 찾습니다). 메서드를 넘나드는 데이터 흐름, 인증과 권한 설정 점검, 서버 설정 점검은 하지 않습니다.
 
-##### JavaScript 데이터 갱신 (`--jsdb`)
+###### JavaScript 데이터 갱신 (`--jsdb`)
 
 jar에 넣은 Retire.js 데이터도 그 버전을 만든 날 기준입니다. 최신 데이터로 대조하려면 인터넷이 되는 PC에서 Retire.js 저장소 파일 하나를 받아 옮긴 뒤 `--jsdb`로 지정합니다.
 
@@ -394,7 +562,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 - 파일이 없으면 종료 코드 1, Retire.js 저장소 형식이 아니면 종료 코드 2로 끝납니다. 취약점 목록(`vulnerabilities`)과 Java로 쓸 수 있는 식별 규칙(`extractors`)을 가진 라이브러리 항목이 하나도 없으면 형식이 아닌 것으로 봅니다.
 - 데이터의 라이선스는 Apache License 2.0입니다.
 
-#### SBOM
+##### SBOM
 
 `bom.cdx.json`은 이 앱의 라이브러리 목록을 [CycloneDX](https://cyclonedx.org) 1.5 JSON으로 적은 것입니다. 로컬 파일만으로 만들고 취약점 데이터를 갱신하는 일과는 따로입니다.
 
@@ -403,7 +571,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 - JavaScript 라이브러리도 파일마다 넣습니다(`appscan:language`가 `JavaScript`). 여러 라이브러리가 든 번들 파일도 jar와 같은 방식입니다.
 - jar에서 찾은 취약점은 `vulnerabilities`에 CVE(없으면 GHSA ID), 심각도, 수정 버전, 실제 공격 확인 여부, 데이터 기준일과 함께 넣습니다.
 
-#### Tomcat 배포 가능 여부
+##### Tomcat 배포 가능 여부
 
 보고서는 권장 서버를 "Apache Tomcat", "Java EE Compliant", "WebLogic", "WebSphere", "JBoss" 중 하나로 정합니다. 현재 서버(AS-IS)는 설정 파일로 정하지만, 권장 서버는 코드가 실제로 쓰는 서버 전용 API와 Java EE 기능으로 정합니다. 그래서 weblogic.xml만 있고 WebLogic API를 쓰지 않는 앱은 현재 서버가 WebLogic이어도 권장 서버가 Tomcat일 수 있고, 이때 weblogic.xml의 설정은 이슈로 남아 옮길 작업이 됩니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다. Tomcat으로 판정될 상황인데 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면 "Review Needed"로 둡니다. Tomcat 판정은 Java EE 사용 흔적이 없다는 데 근거하므로, 클래스가 빠지면 그 근거가 성립하지 않기 때문입니다.
 
@@ -421,7 +589,56 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
 
+### 서버 설정 분석 (wcs)
+
+결과는 파일을 만들지 않고 표준 출력에 표로 나옵니다. 저장하려면 `> result.txt`로 돌립니다.
+
+- Host: 호스트 이름, OS 버전
+- JVM, APM Tool: JVM 옵션, 사용 중인 APM 도구 (`-p`를 준 경우)
+- Local host: wcs를 실행한 서버의 OS, CPU 모델, 물리 코어, 논리 CPU, 메모리. Linux는 소켓 수와 가용 메모리도 표시합니다. 가상 머신이나 컨테이너에서는 그 환경에 보이는 값입니다 (`-t host`, `--host-info`)
+- Local process snapshot: `-p`로 준 프로세스의 상태, 경과 시간, CPU 사용률, RSS(KiB, JVM을 포함한 프로세스 전체의 상주 메모리) (`ps`로 읽음)
+- Component Count: 서버, 클러스터, 애플리케이션, 데이터소스 개수
+- Configuration: 서버(주소, 포트, 클러스터), 로그, 스레드 풀, 데이터소스, 애플리케이션 등 제품별 설정
+- 이슈: 확인이 필요한 항목 (예: 데이터소스 비밀번호를 설정 파일에서 확인할 수 없음)
+
+httpd는 `httpd.conf`의 지시자(`ServerRoot`, `Listen`, `ServerName`, `IfModule`, `VirtualHost` 등)를 파일별 표로 보여주고, 그 뒤에 Listen, VirtualHost, Log, WAS connection, JK worker, JK load balancing, JK behavior 요약 표를 보여줍니다.
+
+#### 출력 예
+
+WebLogic 9 도메인 하나를 읽은 결과의 일부입니다.
+
+```text
+  *** Host (machine running wcs, not from the configuration) ***
++----------------------+--------------------------------+
+| Hostname             | myhost                         |
+| OS Version Info      | Linux 3.10.0                   |
++----------------------+--------------------------------+
+
+  *** Component Count ***
++----------------------+---------------------------------------------------------------+
+| Name                 | Value / Count                                                 |
++----------------------+---------------------------------------------------------------+
+| Server / Thread      | 2                                                             |
+| Cluster              | 0                                                             |
+| Application          | 0                                                             |
+| DataSource           | 0                                                             |
++----------------------+---------------------------------------------------------------+
+
+  *** Server (2) ***
++----------------------+-----------+----------------------+----------------+--------------------+
+| Server Name          | Version   | Address              | Port           | Cluster            |
++----------------------+-----------+----------------------+----------------+--------------------+
+| AdminServer          | 9.2.3.0   | (default) all        | (default) 7001 | off                |
+| ms1                  | 9.2.3.0   | (default) all        | 7003           | off                |
++----------------------+-----------+----------------------+----------------+--------------------+
+
+```
+
+설정 파일에 없는 값은 제품 기본값이 정해져 있으면 `(default) 값`으로, 아니면 `(X) N/A`로 표시합니다.
+
 ## 제한 사항
+
+### 애플리케이션 분석
 
 - 코드를 파싱하지 않고 줄 단위 문자열로 찾기 때문에 오탐과 미탐이 있을 수 있습니다. 이슈 목록은 검토할 위치를 찾는 용도로 사용합니다.
 - 현재 서버(AS-IS)는 설정 파일로 WebLogic과 WebSphere만 구분합니다. JEUS, JBoss 등은 `Unknown`입니다(JBoss는 전용 타입을 쓰면 권장 서버에서는 구분합니다). WebSphere는 weblogic.xml처럼 설정 내용까지 분석하지 않고, 파일이 있다는 것만 이슈로 남깁니다.
@@ -430,9 +647,27 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 - SIP Servlet(`javax.servlet.sip`, `sip.xml`)은 따로 보지 않습니다. SIP 애플리케이션은 Tomcat에서 실행되지 않지만 판정에 반영되지 않습니다.
 - 확인은 직접 만든 테스트 입력, GitHub에 공개된 WebLogic 예제 앱(oracle/weblogic-kubernetes-operator, oracle/docker-images, jeffreyawest/WInS_Demos, atricore/josso1의 예제), WebLogic 8.1, 9.2, 10.3.6 설치본에 들어 있는 예제(MedRec, examples, SIP 예제 등 웹 앱 123개), WebSphere 8.5.5, 9.0.5 설치본의 시스템 앱과 설치용 앱(관리 콘솔, DefaultApplication, UDDI 등 웹 모듈 78개)으로 했습니다. 실제 운영 중인 애플리케이션으로는 확인하지 않았습니다.
 
+### 서버 설정 분석 (wcs)
+
+- 설정 파일 기준입니다. 실행 중에 바뀐 값이나 시작 스크립트로 넘긴 최종 값은 알 수 없습니다(`-p`로 프로세스 정보 일부만 읽습니다). httpd의 `${변수}`는 시작 스크립트의 단순한 대입만 읽습니다.
+- 보안 점검 도구가 아닙니다. Check 표는 참고용이고 점검 기준 전체를 다루지 않습니다.
+- 새로 추가한 제품은 실제 서버의 설정 파일로 확인하지 못했습니다. 아래 검증 범위를 참고하세요.
+- 결과는 콘솔 표로 출력하며 JSON 출력은 지원하지 않습니다.
+- 네트워크에 접속하지 않고, 결과를 외부로 보내지 않으며, 설정 파일을 바꾸지 않습니다. 분석하는 PC에서 OS 명령을 실행하는 경우는 다음과 같습니다. wls8, wls9, ipl6, ipl7 결과의 Host 표와 `-t host`, `--host-info`의 Local host 표는 wcs를 실행한 PC의 값(`hostname`, `uname`, Linux는 `lscpu`, `getconf`와 `/proc/meminfo`, macOS는 `system_profiler`)이고, `-p`로 준 프로세스와 `-t java_process`의 Java 프로세스는 `ps`로 읽습니다. `-t java_process`는 Java 버전을 알기 위해 그 프로세스의 `java`(절대 경로로 실행된 경우만)를 셸 없이 `-fullversion`으로 실행합니다. 다른 서버에서 복사한 설정을 분석하면 이 표들은 그 서버가 아니라 분석한 PC의 값입니다.
+- 출력에는 호스트 이름, 경로, 데이터소스 URL이 포함됩니다. 공유 전에 내용을 확인해야 합니다.
+
+#### 검증 범위
+
+- 샘플 설정 파일을 실제 Java 5에서 실행해 확인한 제품: httpd 2.4, nginx, tomcat 9와 10.1, jus7(8), webtob5, wls9, wls12(14), wsp85.
+- nginx는 공식 Docker 이미지(nginx 1.27)와 Ubuntu 24.04 패키지의 기본 설정 파일과 `nginx -T` 출력, 그리고 nginx 1.27의 `nginx -t`를 통과한 테스트 설정으로 확인했습니다. Apache 요약 표는 공식 httpd 2.4 이미지와 Ubuntu 24.04 apache2 패키지의 기본 설정, 그리고 Ubuntu apache2와 mod_jk의 `apache2 -t`를 통과한 테스트 설정(LENA 형식의 `env.sh`를 읽어 실행한 설정 포함)으로 확인했습니다. 시작 스크립트 변수는 Ubuntu 24.04의 `/etc/apache2/envvars`로도 확인했습니다. 운영 중인 서버의 설정 파일로는 확인하지 못했습니다.
+- 실제 설치한 서버의 설정 파일로 확인한 제품: WebLogic 8.1.6(`wls8`), 9.2.3(`wls9`), 10.3.6(`wls9`, `wls12`), WebSphere 8.5.5.31과 9.0.5.29(`wsp85`, 서버 디렉터리는 `wsp6`). 모두 설치 직후의 기본 도메인과 프로파일이라 클러스터, 데이터소스 같은 구성은 거의 없습니다.
+- Apache 2.4, Tomcat 9와 10, JEUS 7과 8, WebtoB 5, WebLogic 12와 14, WebSphere 8.5는 문서와 웹 자료를 바탕으로 작성한 샘플로 검증했으며, 실제 서버 설정 파일로는 검증하지 않았습니다. JEUS 7과 8, WebtoB 5, WebSphere 8.5는 공식 문서 본문과의 대조도 수행하지 못했습니다. 실제 파일의 요소 이름이나 구조가 다르면 값이 `(X) N/A`로 표시되거나 누락될 수 있습니다. 새 파서는 각 요소를 선택 사항으로 처리합니다.
+- jus6, wsp6, ipl6, ipl7은 직접 만든 샘플로도 확인했습니다(한 줄 XML, 작은따옴표, XML 접두어 같은 형식 차이 포함). jus6은 실제 설치한 JEUS 5.0과 6.0의 설정 파일로도 확인했고, ipl6, ipl7은 실제 서버의 설정 파일로는 확인하지 못했습니다.
+- java_process는 실제 설치한 서버에서 실행 중인 Tomcat 9, JEUS 5와 6, JBoss 5.1과 EAP 6.2, WebLogic 8.1, WebSphere 9.0 프로세스로 확인했습니다(Java 5 ~ 8, Sun, Zulu(OpenJDK), IBM JDK).
+
 ## 변경 이력
 
-버전별 변경 내역은 [RELEASE_NOTES.md](RELEASE_NOTES.md)에 있습니다.
+버전별 변경 내역은 [RELEASE_NOTES.md](RELEASE_NOTES.md)에 있습니다. 서버 설정 분석의 v0.6.18 이전 이력(wcs v0.7.18까지)은 [wcs 저장소의 릴리스 노트](https://github.com/sarcio/wcs/blob/main/RELEASE_NOTES.md)에 있습니다.
 
 ## 관련 문서
 
@@ -441,3 +676,4 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 - [릴리스 노트](RELEASE_NOTES.md)
 - [Apache License 2.0](LICENSE)
 - [라이브러리와 폰트 라이선스](THIRD_PARTY_NOTICES.md)
+- [이전 wcs 배포 저장소](https://github.com/sarcio/wcs): `wcs.jar` v0.7.18까지

@@ -4,6 +4,25 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.18 (2026-12-07)
+
+WAS와 웹 서버 설정 분석기 wcs를 appscan에 넣은 버전입니다. 고객사에는 `appscan.jar` 하나만 가져가면 됩니다. 애플리케이션 분석 결과는 v0.6.17과 같습니다.
+
+### Added
+- `java -jar appscan.jar wcs [옵션]`으로 wcs v0.7.18과 같은 기능을 실행합니다. 옵션, 지원 제품, 출력, 종료 코드는 그대로이며 사용법은 배포 저장소 [README](https://github.com/sarcio/appscan)에 애플리케이션 분석과 함께 장마다 나눠 적었습니다. 따로 배포하던 `wcs.jar`는 v0.7.18로 지원을 마쳤습니다.
+- wcs 부분은 Java 5에서 실행됩니다. jar가 처음 실행하는 클래스와 wcs는 Java 5 형식으로, 나머지는 지금처럼 Java 7 형식으로 컴파일합니다. Java 5나 6에서 `wcs` 없이 실행하면 `UnsupportedClassVersionError` 대신 Java 7 이상이 필요하다고 알리고 종료 코드 1로 끝납니다.
+- `-h` 도움말 끝에 wcs 실행 방법을 적습니다.
+
+### Changed
+- jar의 Main-Class가 `io.sarc.launch.Main`(시작 클래스)으로 바뀌었습니다. `java -jar appscan.jar -f ...`로 실행하는 방법은 같습니다.
+- wcs 배너의 버전은 appscan 버전(0.6.18)을 표시합니다.
+
+### Tested
+- `sh tests/run.sh`: 53개 사례 모두 통과(`wcs` 실행 사례 추가).
+- wcs 테스트(`tests/wcs`로 옮김): `verify.py` 35개, `audit_parsers.py` 79개 모두 통과. 샘플 설정 22가지로 wcs v0.7.18 jar와 출력을 비교해 배너 버전과 Usage 줄 말고는 같습니다.
+- 실제 Java 5(1.5.0_14)에서 `wcs`로 제품 샘플 21가지 실행과 비밀값 미출력을 확인하고, `wcs` 없이 실행하면 Java 7 필요 안내로 끝나는 것을 확인했습니다. Java 6에서도 같은 안내가 나오고, Java 7에서는 appscan이 실행됩니다.
+- `python3 -I tests/samples/run.py`: 13개 샘플 모두 이전과 같습니다. 실제 WAR 하나를 v0.6.17과 이 버전으로 Java 17에서 분석해 `findings.csv`가 같고, Java 8에서도 두 버전이 같은 것을 확인했습니다. 분석 코드는 바꾸지 않아 WebLogic, WebSphere 예제는 다시 돌리지 않았습니다.
+
 ## v0.6.17 (2026-12-04)
 
 v0.6.16 검토에서 나온 문제를 고친 버전입니다. 보고서에 토큰 일부가 남던 문제와, 검사하지 못한 항목이 해소로 바뀌던 문제가 가장 중요합니다.
