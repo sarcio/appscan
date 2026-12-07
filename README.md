@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.20)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.21)
 
 `appscan.jar` 하나로 두 가지를 합니다. 고객사에는 이 파일 하나만 가져가면 됩니다.
 
@@ -12,7 +12,7 @@ Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.20
 | 실행 | `java -jar appscan.jar -f <WAR 또는 디렉터리>` | `java -jar appscan.jar wcs -t <제품> ...` |
 | **필요한 Java** | **Java 7 이상** | **Java 5 이상** |
 | 주로 실행하는 곳 | 분석용 PC나 서버 (WAR를 복사해 와도 됨) | 설정 파일이 있는 WAS, 웹 서버 |
-| 결과 | `data/` 폴더에 PDF, 로그, CSV | 표준 출력에 표 |
+| 결과 | `data/` 폴더에 PDF, 로그, CSV | 표준 출력에 표. 저장한 출력은 PDF로 만들거나 애플리케이션 보고서에 넣을 수 있음 ([PDF로 보기](#서버-설정-결과를-pdf로)) |
 
 > **Java 버전이 다릅니다.** 서버 설정 분석은 Java 5, 6만 있는 오래된 서버에서도 실행되지만, 애플리케이션 분석은 Java 7 이상이 있어야 합니다. 서버의 Java가 5나 6이면 `wcs`로 서버 설정만 보고, 애플리케이션 분석은 WAR를 Java 7 이상이 있는 PC로 옮겨 실행합니다. Java 5나 6에서 `wcs` 없이 실행하면 Java 7 이상이 필요하다는 안내를 내고 종료 코드 `1`로 끝납니다. 실행 중인 Java는 `java -version`으로 확인합니다.
 
@@ -58,6 +58,7 @@ Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.20
 - `-p`로 지정한 프로세스의 JVM 옵션과 APM 도구 정보를 읽습니다.
 - 일부 제품은 기본값을 `(default)`로 구분하고, 확인이 필요한 설정을 Check 표에 표시합니다.
 - 비밀번호, 시크릿, 암호화된 값은 값 대신 설정 여부를 표시합니다. JVM 옵션이나 URL 안에 적힌 비밀값도 가립니다. AWS 액세스 키, GitHub 토큰처럼 형식이 알려진 토큰은 어디에 있든 앞 4자만 남깁니다(애플리케이션 분석과 같은 규칙).
+- 저장한 출력을 PDF 보고서로 만들고(`wcs-pdf`), 애플리케이션 분석 보고서에 함께 실어 앱이 쓰는 JNDI 이름이 서버 설정에 있는지 대조합니다(`--wcs`).
 
 이럴 때 씁니다.
 
@@ -75,6 +76,7 @@ Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.20
 |---|---|---|---|
 | 애플리케이션 분석 (`-f`) | **Java 7 이상** | Java 8, 17 | 실행하지 않고 "appscan needs Java 7 or later" 안내, 종료 코드 `1` |
 | 서버 설정 분석 (`wcs`) | **Java 5 이상** | 실제 Java 5(1.5.0_14), Java 6, 7, 17 | 정상 실행 |
+| 서버 설정 결과 PDF (`wcs-pdf`, `--wcs`) | **Java 7 이상** | Java 8, 17 | 실행하지 않고 "appscan needs Java 7 or later" 안내, 종료 코드 `1` |
 
 서버 설정 분석은 외부 라이브러리가 필요 없습니다. 서버에 여러 Java가 있으면 경로를 지정해 실행할 수 있습니다(`/usr/java/jdk1.8/bin/java -jar appscan.jar -f ...`).
 
@@ -118,6 +120,7 @@ java -jar appscan.jar -f /u01/apps/shop --skip:classdecompile
 java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findings.csv
 java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
+java -jar appscan.jar -f /u01/apps/shop.war --wcs tomcat.txt --wcs httpd.txt
 
 ```
 
@@ -196,6 +199,35 @@ java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
 - **문자셋**: 설정 파일은 UTF-8로 읽을 수 있으면 UTF-8로, 아니면 실행 환경의 기본 문자셋이나 MS949로 읽습니다.
 - **줄 끝**: 출력의 줄 끝은 실행한 OS의 방식을 따릅니다. Windows는 `\r\n`, Linux와 Unix는 `\n`입니다(v0.6.20부터, 이전에는 Linux와 Unix에서도 표의 줄이 `\r\n`으로 끝났습니다).
 
+### 서버 설정 결과를 PDF로
+
+wcs는 서버(Java 5 이상)에서 실행하고, 저장한 출력을 Java 7 이상이 있는 PC로 가져와 PDF로 만듭니다. 서버의 Java가 7 이상이면 서버에서 바로 해도 됩니다.
+
+```sh
+# 1. 서버: 결과를 파일로 저장
+java -jar appscan.jar wcs -t tomcat -sd /app/tomcat > tomcat.txt
+java -jar appscan.jar wcs -t httpd -f /etc/httpd/conf/httpd.conf > httpd.txt
+
+# 2-1. PC: wcs 결과만 PDF로 (하나면 tomcat.pdf, 여러 개면 wcs-report.pdf나 -o로 준 이름)
+java -jar appscan.jar wcs-pdf tomcat.txt
+java -jar appscan.jar wcs-pdf tomcat.txt httpd.txt -o server-config.pdf
+
+# 2-2. PC: 애플리케이션 분석 보고서(summary.pdf)에 함께 싣기
+java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
+
+```
+
+- **PDF 내용**: 출력의 `*** 제목 ***`과 표를 PDF 표로 옮깁니다. 값을 바꾸거나 빼지 않습니다.
+  - `wcs-pdf`는 표지, 목차(파일이 여러 개일 때), PDF 책갈피를 붙입니다.
+  - 칸이 많아 한 줄에 들어가지 않는 표는 두 가지로 처리합니다. 행이 5개 이하면 행과 열을 바꿔 그리고(예: Tomcat Connector는 `port | 8080 | 8443 | 8009`), 행이 많으면 글자를 최소 7pt까지 줄입니다.
+  - httpd 지시자 목록은 파일, 범위(`IfModule ...`, `VirtualHost ...`), 지시자, 값의 4칸 표로 정리합니다.
+- **애플리케이션 보고서에 실을 때 (`--wcs`)**: `summary.pdf`의 이슈 상세 앞에 `Server Configuration` 절이 생깁니다.
+  - 절 첫머리에 애플리케이션이 쓰는 JNDI 이름(`web.xml`의 `resource-ref`, 코드의 `lookup("...")` 문자열)을 서버에 등록된 리소스의 JNDI 이름과 대조한 결과가 나옵니다. 대조하는 칸은 Tomcat `Resource`의 name, WebLogic 12와 14, WebSphere 8.5 `DataSource`의 jndi, JEUS 7과 8 `DataSource`의 export-name, JEUS 6 `Database`의 Name, WebSphere 6 JNDI 표입니다. 배포 경로처럼 다른 칸에 같은 글자가 있는 것은 등록으로 보지 않습니다.
+  - 찾지 못한 이름은 `찾지 못함`으로 표시되므로, 대상 WAS에 같은 이름으로 등록하거나 애플리케이션의 이름을 바꿉니다. 리소스 표가 없는 설정(웹 서버, JNDI 이름을 출력하지 않는 WebLogic 8과 9 등)만 주면 `확인할 수 없음`으로 표시합니다.
+  - 결론 페이지에도 함께 실은 서버 설정과 찾지 못한 이름의 수가 나옵니다.
+  - `--wcs`가 없으면 결과는 이전과 같습니다.
+- **입력 파일**: UTF-8, 서버의 기본 문자셋, MS949, UTF-16(Windows PowerShell에서 `>`로 저장한 파일)을 읽습니다. 표 앞의 배너와 진행 메시지는 그대로 두어도 됩니다. 손으로 고친 파일에 비밀값이 들어 있어도 PDF에 싣기 전에 다시 가립니다.
+
 ## 실행 옵션
 
 ### 애플리케이션 분석
@@ -212,6 +244,7 @@ java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
 | `--baseline <findings.csv>` | 이전 실행의 `findings.csv`와 비교해 `baseline.csv`를 만들고 PDF 결론 페이지과 이슈 상세에 해소, 잔존, 신규, 미확인을 표시 ([이전 결과와 비교](#이전-결과와-비교)) |
 | `--vulndb <all.zip 또는 폴더>` | 내장 데이터 대신 OSV가 배포하는 취약점 데이터로 라이브러리를 대조 ([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)) |
 | `--jsdb <jsrepository.json>` | 내장 데이터 대신 Retire.js 저장소 파일로 JavaScript 라이브러리를 대조 ([JavaScript 데이터 갱신](#javascript-데이터-갱신---jsdb)) |
+| `--wcs <파일>` | 저장한 wcs 출력을 `summary.pdf`에 싣고 앱의 JNDI 이름을 대조. 서버마다 한 번씩 여러 번 줄 수 있습니다 ([PDF로 보기](#서버-설정-결과를-pdf로)) |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
 
@@ -220,8 +253,8 @@ java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
 | 코드 | 의미 |
 |---|---|
 | 0 | 정상 종료 |
-| 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline`, `--vulndb`, `--jsdb` 파일 없음 |
-| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님, `--vulndb` 파일에 OSV 권고가 없음, `--jsdb` 파일이 Retire.js 저장소가 아님) |
+| 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline`, `--vulndb`, `--jsdb`, `--wcs` 파일 없음 |
+| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님, `--vulndb` 파일에 OSV 권고가 없음, `--jsdb` 파일이 Retire.js 저장소가 아님, `--wcs` 파일에 wcs 결과(제목이나 표)가 없음) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
@@ -247,6 +280,17 @@ java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
 
 `-url`과 `-diff`를 nginx가 아닌 제품에 주면 종료 코드 `2`, `-diff` 경로가 없으면 종료 코드 `1`로 끝납니다. `-ws`, `-wp`(웹 서버로 결과 보기)는 비활성화되어 있어 지정하면 오류로 종료합니다. 알 수 없는 옵션이나 제품, 누락된 옵션 값, 잘못된 PID와 표 너비는 종료 코드 `2`로 알려줍니다. `-f`나 `-sd`로 준 경로가 없으면 종료 코드 `1`, 경로를 묻는 입력이 끊기면(파이프, 스크립트) 종료 코드 `2`로 끝납니다. PID와 표 너비에는 양의 정수를 지정합니다. `-`로 시작하는 상대 파일 경로에는 `./`를 붙입니다.
 
+### 서버 설정 결과 PDF (wcs-pdf)
+
+`java -jar appscan.jar wcs-pdf [-o <PDF 파일>] <wcs 출력 파일> [<wcs 출력 파일> ...]`
+
+| 옵션 | 설명 |
+|---|---|
+| `-h`, `--help` | 도움말 |
+| `-o`, `--output` | 만들 PDF 파일. 기본은 입력이 하나면 같은 폴더의 `<입력 이름>.pdf`, 여러 개면 현재 폴더의 `wcs-report.pdf` |
+
+종료 코드는 `0` 정상, `1` 입력 파일 없음이나 읽기 실패, `2` 옵션 오류나 wcs 결과(제목이나 표)가 없는 파일(오류만 찍힌 실행 결과 등), `4` PDF 작성 실패입니다. 같은 이름의 PDF가 있으면 바꿔 씁니다.
+
 ## 결과
 
 ### 애플리케이션 분석
@@ -255,7 +299,7 @@ java -jar appscan.jar wcs -t wls9 -sd /u01/domains/mydomain -p 12345
 
 | 파일 | 내용 |
 |---|---|
-| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지(앱 이름, 보고서 제목, 분석 일시와 데이터 기준일) 다음 [결론 페이지](#pdf-결론-페이지와-이슈-상세)에 결론 한 줄과 근거, 판정 범위, 숫자 네 개(이관 검토, 코드와 설정 보안 검토, 취약한 라이브러리, 분석 실패), 먼저 할 일, 먼저 열어볼 파일(상세 위치로 가는 링크). 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나누고, 규칙마다 조치를 한 번 적은 뒤 위치(파일:줄)와 근거를 파일 순서로 나열합니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다(`findings.csv`에는 행마다 조치까지 있습니다) |
+| `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지(앱 이름, 보고서 제목, 분석 일시와 데이터 기준일) 다음 [결론 페이지](#pdf-결론-페이지와-이슈-상세)에 결론 한 줄과 근거, 판정 범위, 숫자 네 개(이관 검토, 코드와 설정 보안 검토, 취약한 라이브러리, 분석 실패), 먼저 할 일, 먼저 열어볼 파일(상세 위치로 가는 링크). 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나누고, 규칙마다 조치를 한 번 적은 뒤 위치(파일:줄)와 근거를 파일 순서로 나열합니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다(`findings.csv`에는 행마다 조치까지 있습니다). `--wcs`를 주면 이슈 상세 앞에 `Server Configuration` 절(JNDI 이름 대조와 서버 설정 표)이 들어갑니다 |
 | `summary.log` | 요약 표 (텍스트) |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 내용 |
@@ -303,7 +347,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - `resolved`(해소): 이전에 있었고, 이번에 분석한 파일에서 사라진 항목입니다. 파일을 지운 경우도 해소입니다.
 - `remaining`(잔존): 이전에도 이번에도 있는 항목입니다.
 - `new`(신규): 이번에 새로 생긴 항목입니다.
-- `unverified`(미확인): 이전에 있었지만 이번 실행이 그 파일을 분석하지 못해 해소 여부를 알 수 없는 항목입니다. `--skip:classdecompile`로 클래스를 건너뛰었거나 디컴파일에 실패한 클래스가 있으면 클래스 항목이, 읽지 못한 JSP나 설정 파일, 분석하지 못한 web.xml이나 weblogic.xml, `--skip:jspworking`으로 뺀 파일의 항목이 여기에 들어갑니다. 분석을 생략한 것이 해소로 보이지 않게 하기 위해서입니다.
+- `unverified`(미확인): 이전에 있었지만 이번 실행이 그 파일을 분석하지 못해 해소 여부를 알 수 없는 항목입니다. `--skip:classdecompile`로 클래스를 건너뛰었거나 디컴파일에 실패한 클래스가 있으면 클래스 항목이, 읽지 못한 JSP나 설정 파일, 열지 못한 폴더(권한 없음 등) 아래의 모든 파일, 분석하지 못한 web.xml이나 weblogic.xml, `--skip:jspworking`으로 뺀 파일의 항목이 여기에 들어갑니다. 분석을 생략한 것이 해소로 보이지 않게 하기 위해서입니다.
 - PDF 결론 페이지에 해소, 잔존, 신규, 미확인 수가 나오고, 신규가 있으면 "먼저 할 일" 맨 앞(실제 공격 확인 취약점 다음)에 규칙별로 들어갑니다. 미확인이 있으면 줄어든 건수를 해소로 읽지 말라는 안내가 붙습니다.
 - 이슈 상세의 규칙 제목에 그 규칙의 이전 대비 수가, 표의 "이전 대비" 열에 행마다 신규나 잔존이 나옵니다(신규와 미확인은 주황색). 이번에 하나도 남지 않은 규칙은 절 끝 "이번 실행에서 사라진 규칙"에 나옵니다. 판정 페이지에는 규칙별 표가 있습니다.
 - 비교는 종료 코드에 영향을 주지 않습니다.
@@ -314,6 +358,7 @@ Baseline : data/1764600000000_shop/findings.csv
 요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 결론 페이지에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
 
 - JSP나 설정 파일(`.properties`, `.xml`)을 읽지 못하면(권한 없음 등) 그 파일만 건너뛰고 나머지는 분석합니다. 경로와 사유를 `[Incomplete]`에 남기고 종료 코드 3으로 끝납니다. 요약 표의 `JSP : Failed`, `Configuration : Failed`에 개수가 나옵니다.
+- 폴더를 열지 못하면(권한 없음 등) 그 폴더만 건너뛰고 나머지 폴더는 계속 읽습니다. 경로와 사유를 `[Incomplete]`와 표준 오류에 남기고 종료 코드 3으로 끝나며, `--baseline`에서는 그 폴더 아래의 이전 항목을 해소가 아니라 미확인으로 둡니다.
 - PDF 결론 페이지 다음 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로(JavaScript 파일과 키 파일이 있으면 그 행도) 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 이름, MANIFEST, pom.properties와 클래스 몇 개의 Java 버전까지)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
 - 클래스 파일을 디컴파일하지 못하면 그 개수를 표시합니다. 그 클래스의 import와 IP는 집계에서 빠집니다.
@@ -425,6 +470,9 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - URL의 사용자 정보 (`http://user:****@host`), Oracle URL의 비밀번호 (`jdbc:oracle:thin:scott/****@db`, `oci` 등 다른 드라이버도 같음)
 - `DriverManager.getConnection(url, "user", "...")`의 비밀번호 인자
 - 형식이 알려진 토큰(AWS 액세스 키 ID, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰, Slack 웹훅 주소)은 앞 4자만 남기고 `****`로 바꿉니다(`AKIA****`). 어느 규칙의 근거에 들어가든 같습니다.
+
+- `webxml.log`의 context-param과 init-param 표처럼 이름과 값을 따로 쓰는 곳에서는, 이름이 위 규칙에 맞으면(`db.password`) 값 전체를 `****`로 바꾸고, 아니면 값 안의 URL 비밀번호와 토큰을 같은 규칙으로 바꿉니다.
+- 디버그 출력(`-d`)은 읽은 파일의 내용을 찍지 않고 파일 이름, 요소 이름, 길이만 찍습니다. 이름과 떨어진 값은 비밀번호인지 알 수 없기 때문입니다. 나머지 디버그 줄도 위 규칙을 거칩니다.
 
 정해진 형태만 바꾸므로, 다른 이름의 변수에 든 비밀번호는 그대로 남을 수 있습니다. 보고서를 밖으로 보내기 전에 확인하십시오.
 
@@ -592,7 +640,7 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 
 ### 서버 설정 분석 (wcs)
 
-결과는 파일을 만들지 않고 표준 출력에 표로 나옵니다. 저장하려면 `> result.txt`로 돌립니다.
+결과는 파일을 만들지 않고 표준 출력에 표로 나옵니다. 저장하려면 `> result.txt`로 돌립니다. 저장한 출력은 `wcs-pdf`로 PDF를 만들거나 `--wcs`로 애플리케이션 보고서에 실을 수 있습니다([PDF로 보기](#서버-설정-결과를-pdf로)).
 
 - Host: 호스트 이름, OS 버전
 - JVM, APM Tool: JVM 옵션, 사용 중인 APM 도구 (`-p`를 준 경우)
@@ -653,7 +701,8 @@ WebLogic 9 도메인 하나를 읽은 결과의 일부입니다.
 - 설정 파일 기준입니다. 실행 중에 바뀐 값이나 시작 스크립트로 넘긴 최종 값은 알 수 없습니다(`-p`로 프로세스 정보 일부만 읽습니다). httpd의 `${변수}`는 시작 스크립트의 단순한 대입만 읽습니다.
 - 보안 점검 도구가 아닙니다. Check 표는 참고용이고 점검 기준 전체를 다루지 않습니다.
 - 새로 추가한 제품은 실제 서버의 설정 파일로 확인하지 못했습니다. 아래 검증 범위를 참고하세요.
-- 결과는 콘솔 표로 출력하며 JSON 출력은 지원하지 않습니다.
+- 결과는 콘솔 표로 출력하며 JSON 출력은 지원하지 않습니다. PDF는 저장한 출력을 Java 7 이상에서 `wcs-pdf`나 `--wcs`로 만듭니다.
+- `--wcs`의 JNDI 대조는 이름만 봅니다. 제품별 리소스 표의 JNDI 이름 칸에 같은 이름이 있으면 찾은 것으로 보고, 그 리소스의 종류(DataSource, JMS)나 접속 정보가 맞는지는 보지 않습니다. JMS 리소스는 대조하지 않습니다. `weblogic.xml`의 `resource-description`처럼 앱 안에서 이름을 다른 이름으로 연결한 설정은 반영하지 않으며, `lookup`은 코드에 문자열로 적힌 이름만 찾습니다.
 - 네트워크에 접속하지 않고, 결과를 외부로 보내지 않으며, 설정 파일을 바꾸지 않습니다. 분석하는 PC에서 OS 명령을 실행하는 경우는 다음과 같습니다. wls8, wls9, ipl6, ipl7 결과의 Host 표와 `-t host`, `--host-info`의 Local host 표는 wcs를 실행한 PC의 값(`hostname`, `uname`, Linux는 `lscpu`, `getconf`와 `/proc/meminfo`, macOS는 `system_profiler`)이고, `-p`로 준 프로세스와 `-t java_process`의 Java 프로세스는 `ps`로 읽습니다. `-t java_process`는 Java 버전을 알기 위해 그 프로세스의 `java`(절대 경로로 실행된 경우만)를 셸 없이 `-fullversion`으로 실행합니다. 다른 서버에서 복사한 설정을 분석하면 이 표들은 그 서버가 아니라 분석한 PC의 값입니다.
 - 출력에는 호스트 이름, 경로, 데이터소스 URL이 포함됩니다. 공유 전에 내용을 확인해야 합니다.
 
