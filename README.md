@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.22)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.23)
 
 `appscan.jar` 하나로 두 가지를 합니다. 고객사에는 이 파일 하나만 가져가면 됩니다.
 
@@ -45,6 +45,7 @@ Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.22
 - 요청값이 한 메서드(한 JSP) 안에서 SQL 실행이나 HTML 출력까지 가는 경로를 "읽은 곳, 조합한 곳, 쓴 곳" 줄 번호로 보여 줍니다.
 - 라이브러리 목록을 CycloneDX 형식 SBOM(`bom.cdx.json`)으로 내보냅니다. jar마다 WAR 안의 경로와 SHA-256을 넣어 좌표를 모르는 사내 jar도 다음 납품본과 비교할 수 있습니다.
 - 모든 분석은 네트워크 없이 합니다. 폐쇄망에서 그대로 쓸 수 있습니다.
+- 이미 정한 대상 환경(`--target tomcat:10.1 --java 17`)을 기준으로 배포를 막는 항목과 바꿀 것을 점검하고, 분석 결과를 `summary.json`의 고정 필드로도 냅니다.
 - 이슈마다 규칙 ID, 위치, 권장 조치를 `findings.csv`로 내보내고, `--baseline`으로 이전 결과와 비교해 해소, 잔존, 신규 항목을 보여 줍니다.
 - 한글 폰트를 포함한 PDF 보고서와 텍스트 로그를 생성합니다.
 - 필요한 라이브러리와 한글 폰트를 포함한 단일 JAR 파일로 실행합니다.
@@ -121,6 +122,7 @@ java -jar appscan.jar -f /u01/apps/shop --baseline data/1764600000000_shop/findi
 java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 java -jar appscan.jar -f /u01/apps/shop.war --wcs tomcat.txt --wcs httpd.txt
+java -jar appscan.jar -f /u01/apps/shop.war --target tomcat:10.1 --java 17
 
 ```
 
@@ -222,8 +224,10 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
   - 칸이 많아 한 줄에 들어가지 않는 표는 두 가지로 처리합니다. 행이 5개 이하면 행과 열을 바꿔 그리고(예: Tomcat Connector는 `port | 8080 | 8443 | 8009`), 행이 많으면 글자를 최소 7pt까지 줄입니다.
   - httpd 지시자 목록은 파일, 범위(`IfModule ...`, `VirtualHost ...`), 지시자, 값의 4칸 표로 정리합니다.
 - **애플리케이션 보고서에 실을 때 (`--wcs`)**: `summary.pdf`의 이슈 상세 앞에 `Server Configuration` 절이 생깁니다.
-  - 절 첫머리에 애플리케이션이 쓰는 JNDI 이름(`web.xml`의 `resource-ref`, 코드의 `lookup("...")` 문자열)을 서버에 등록된 리소스의 JNDI 이름과 대조한 결과가 나옵니다. 대조하는 칸은 Tomcat `Resource`의 name, WebLogic 12와 14, WebSphere 8.5 `DataSource`의 jndi, JEUS 7과 8 `DataSource`의 export-name, JEUS 6 `Database`의 Name, WebSphere 6 JNDI 표입니다. 배포 경로처럼 다른 칸에 같은 글자가 있는 것은 등록으로 보지 않습니다.
+  - 절 첫머리에 애플리케이션이 쓰는 JNDI 이름(`web.xml`의 `resource-ref`, 코드의 `lookup("...")` 문자열)을 서버에 등록된 리소스의 JNDI 이름과 대조한 결과가 나옵니다. 대조하는 칸은 Tomcat `Resource`의 name, WebLogic 8.1 `DataSource`의 JNDI Name, WebLogic 12와 14, WebSphere 8.5 `DataSource`의 jndi, JEUS 7과 8 `DataSource`의 export-name, JEUS 6 `Database`의 Name, WebSphere 6 JNDI 표입니다. 배포 경로처럼 다른 칸에 같은 글자가 있는 것은 등록으로 보지 않습니다.
   - 찾지 못한 이름은 `찾지 못함`으로 표시되므로, 대상 WAS에 같은 이름으로 등록하거나 애플리케이션의 이름을 바꿉니다. 리소스 표가 없는 설정(웹 서버, JNDI 이름을 출력하지 않는 WebLogic 8과 9 등)만 주면 `확인할 수 없음`으로 표시합니다.
+  - `--wcs`를 여러 번 주면 표가 서버별 대조표로 바뀝니다. 행은 JNDI 이름, 열은 서버 설정 파일이고 칸마다 `등록됨`, `없음`, `확인 불가`(그 파일에 리소스 표가 없음)를 적습니다. 운영 노드 여러 대 가운데 한 곳에만 빠진 리소스가 그 행의 `없음`으로 드러나고, 결론 페이지에 "N개는 일부 서버 설정에만 있습니다"가 붙습니다.
+  - `lookup("java:comp/env")`처럼 환경 컨텍스트만 찾는 호출과 `lookup("jdbc/" + name)`처럼 실행 중에 이름이 정해지는 호출은 리소스 이름이 아니므로 대조하지 않습니다.
   - 결론 페이지에도 함께 실은 서버 설정과 찾지 못한 이름의 수가 나옵니다.
   - `--wcs`가 없으면 결과는 이전과 같습니다.
 - **입력 파일**: UTF-8, 서버의 기본 문자셋, MS949, UTF-16(Windows PowerShell에서 `>`로 저장한 파일)을 읽습니다. 표 앞의 배너와 진행 메시지는 그대로 두어도 됩니다. 손으로 고친 파일에 비밀값이 들어 있어도 PDF에 싣기 전에 다시 가립니다.
@@ -244,6 +248,8 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
 | `--baseline <findings.csv>` | 이전 실행의 `findings.csv`와 비교해 `baseline.csv`를 만들고 PDF 결론 페이지과 이슈 상세에 해소, 잔존, 신규, 미확인을 표시 ([이전 결과와 비교](#이전-결과와-비교)) |
 | `--vulndb <all.zip 또는 폴더>` | 내장 데이터 대신 OSV가 배포하는 취약점 데이터로 라이브러리를 대조 ([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)) |
 | `--jsdb <jsrepository.json>` | 내장 데이터 대신 Retire.js 저장소 파일로 JavaScript 라이브러리를 대조 ([JavaScript 데이터 갱신](#javascript-데이터-갱신---jsdb)) |
+| `--target tomcat:<버전>` | 이미 정한 대상 서버를 기준으로 점검. `tomcat:9.0`, `tomcat:10.1`, `tomcat:11.0` ([목표 환경 점검](#목표-환경-점검)) |
+| `--java <버전>` | 이미 정한 Java 버전(8, 11, 17, 21 등)을 기준으로 점검. `--target` 없이도 쓸 수 있습니다 |
 | `--wcs <파일>` | 저장한 wcs 출력을 `summary.pdf`에 싣고 앱의 JNDI 이름을 대조. 서버마다 한 번씩 여러 번 줄 수 있습니다 ([PDF로 보기](#서버-설정-결과를-pdf로)) |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
@@ -301,6 +307,7 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
 |---|---|
 | `summary.pdf` | 요약 보고서 (한글, 폰트 임베딩). 표지(앱 이름, 보고서 제목, 분석 일시와 데이터 기준일) 다음 [결론 페이지](#pdf-결론-페이지와-이슈-상세)에 결론 한 줄과 근거, 판정 범위, 숫자 네 개(이관 검토, 코드와 설정 보안 검토, 취약한 라이브러리, 분석 실패), 먼저 할 일, 먼저 열어볼 파일(상세 위치로 가는 링크). 다음 장에 판정, 분석 상태, 파일 유형별 분석 범위 표, 이어서 번호 붙은 절(절마다 새 페이지)과 이슈 상세(최대 300건). 이슈 상세는 이관 작업(`Issue Detail: Migration`)과 보안 항목(`Issue Detail: Security`)으로 나누고, 규칙마다 조치를 한 번 적은 뒤 위치(파일:줄)와 근거를 파일 순서로 나열합니다. 보안 상세의 취약한 라이브러리는 jar마다 한 행(라이브러리, 심각도별 CVE, 조치)으로 묶습니다(`findings.csv`에는 행마다 조치까지 있습니다). `--wcs`를 주면 이슈 상세 앞에 `Server Configuration` 절(JNDI 이름 대조와 서버 설정 표)이 들어갑니다 |
 | `summary.log` | 요약 표 (텍스트) |
+| `summary.json` | 한 번의 분석 결과를 고정된 필드로 담은 파일. 여러 앱의 이관 현황을 PDF를 열지 않고 모을 때 씁니다([summary.json](#summaryjson)) |
 | `overview.log` | 확장자별 파일 수 등 구성 개요 |
 | `webxml.log` | web.xml 요소별 내용 |
 | `jsp.log`, `class.log` | JSP와 클래스에서 읽은 지시자, import, IP |
@@ -639,6 +646,49 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 - PDF 결론 페이지의 결론 아래에 대상 Tomcat 버전, 최소 Java 버전, 각각의 근거, 배포를 막는 기능(주황색), 구현체 때문에 괜찮은 기능을 적습니다. `summary.log`에는 `TO-BE Tomcat Version`과 `Minimum Java`가 나옵니다.
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
+
+#### 목표 환경 점검
+
+권장 서버는 appscan이 고른 답입니다. 팀이 대상 환경을 이미 정했다면 `--target tomcat:10.1 --java 17`처럼 그 환경을 주어, 거기에 배포할 때 막히는 것과 바꿀 것을 항목별로 받습니다. 새로 분석하는 것은 없고, 위 판정에 쓰는 정보(javax와 jakarta 사용, 클래스와 라이브러리의 Java 버전, 앱에 넣은 구현체, 프레임워크 버전, `--wcs`의 JNDI 대조)를 정한 환경에 비춰 봅니다. 실제로 배포해 보는 것은 아닙니다.
+
+| 항목 | 배포 차단으로 보는 경우 |
+|---|---|
+| 서버 전용 API | WebLogic, WebSphere, JBoss 전용 타입을 쓰는 경우 |
+| Java EE 기능 | EJB를 쓰거나, JPA, JAX-RS, JAX-WS, JTA, JMS를 쓰는데 구현체가 `WEB-INF/lib`에 없는 경우 |
+| javax와 jakarta | Tomcat 10.1 이상인데 `javax.*`를 쓰는 경우, Tomcat 9.0인데 `jakarta.*`를 쓰는 경우, 둘을 섞어 쓰는 경우 |
+| 프레임워크 | Tomcat 10.1 이상인데 Spring Boot 2 / Spring Framework 5 이하인 경우, Tomcat 9.0인데 Spring Boot 3 / Spring Framework 6 이상인 경우 |
+| Java 버전 | 목표 Java가 Tomcat의 요구(9.0은 8, 10.1은 11, 11.0은 17)보다 낮은 경우, 앱의 클래스나 라이브러리가 더 높은 Java로 컴파일된 경우 |
+| Java 11에서 빠진 API | 목표 Java가 11 이상인데 JAXB(`javax.xml.bind`), JAX-WS(`javax.xml.ws`, `javax.jws`, `javax.xml.soap`), `javax.activation`, CORBA(`org.omg`)를 쓰고 해당 jar가 `WEB-INF/lib`에 없는 경우 |
+
+- 배포 차단은 아니지만 할 일은 `변경 필요`로 나옵니다: 세션 클러스터링, `--wcs` 서버 설정에 없는 JNDI 이름, 클래스를 분석하지 않아 확인하지 못한 경우, 분석이 끝까지 되지 않은 경우, `--java` 없이 `--target`만 준 경우(Java 버전은 점검하지 않고 필요한 버전만 알림).
+- 문제 없이 확인한 항목은 `확인됨`으로 함께 적습니다.
+- 결과는 세 곳에 나옵니다. `summary.log`와 콘솔의 요약 표에 `Target`(예: `Tomcat 10.1, Java 17`)과 `Target : Result`(`Ready`, `Changes needed (n)`, `Blocked (n)`) 행이 생기고 표 아래에 `[Target] blocker: ...` 줄이 붙습니다. PDF 결론 페이지의 권장 서버 아래에 "목표 환경" 항목이 생깁니다. `summary.json`의 `target`에 같은 내용이 들어갑니다.
+- 종료 코드는 바뀌지 않습니다. 자동화에서는 `summary.json`의 `target.ready`나 `target.blockers`를 봅니다.
+- 대상은 Tomcat만 받습니다. 다른 값이나 잘못된 Java 버전은 종료 코드 2로 끝납니다. 두 옵션을 주지 않으면 결과는 이전과 같습니다.
+
+#### summary.json
+
+분석할 때마다 결과 폴더에 만듭니다. UTF-8이고 키는 항상 모두 있으며, 해당 사항이 없으면 값이 `null`입니다. 문장(`blockers`, `target.items[].text`)은 보고서의 문장과 같고, 다른 출력과 같은 마스킹을 거칩니다.
+
+| 키 | 내용 |
+|---|---|
+| `schema` | `appscan-summary/1`. 필드의 뜻이 바뀌면 숫자가 올라갑니다 |
+| `tool`, `analyzedAt` | appscan 버전과 분석 시각 |
+| `application` | 앱 이름과 입력 형식(`archive`, `directory`). 입력의 전체 경로는 넣지 않습니다 |
+| `currentServer`, `recommendedServer` | 요약 표의 `Application Server`, `TO-BE Application Server`와 같은 값 |
+| `tomcatVersion`, `minimumJava` | 권장 Tomcat 버전(권장 서버가 Tomcat일 때)과 최소 Java 버전 |
+| `blockers` | Tomcat 배포를 막는 Java EE 기능 |
+| `analysis` | `status`(`complete`, `partial`, `incomplete`), 분석 실패 수, 클래스의 전체, 분석, 실패, 생략 수 |
+| `findings` | `findings.csv`의 행 수 |
+| `libraries` | jar 수, 취약점이 있는 라이브러리 수, CRITICAL과 HIGH 취약점 수, 실제 공격이 확인된 CVE 수 |
+| `baseline` | `--baseline`을 준 경우 기준 파일 이름과 `resolved`, `remaining`, `new`, `unverified` 건수 |
+| `serverConfig` | `--wcs`를 준 경우 파일 이름, 앱의 JNDI 이름 수, 어느 서버에도 없는 수(`jndiMissing`, 대조할 표가 없으면 `null`), 일부 서버에만 있는 수(`jndiPartial`) |
+| `target` | `--target`이나 `--java`를 준 경우 대상, `ready`, 차단과 변경 건수, 항목 목록(`level`은 `blocker`, `change`, `ok`) |
+
+```bash
+# 여러 앱의 결과를 한 줄씩 모으기 (jq)
+jq -r '[.application.name, .recommendedServer, .minimumJava, .analysis.status, .findings] | @tsv' data/*/summary.json
+```
 
 ### 서버 설정 분석 (wcs)
 
