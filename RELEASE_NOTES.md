@@ -4,6 +4,28 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.27 (2026-12-08)
+
+v0.6.26을 검토해 찾은 문제 5건을 고친 버전입니다. 설정 원문이 콘솔에 찍히던 문제와, 검사하지 않은 것을 `Ready`나 `resolved`로 판정하던 문제가 먼저입니다. 새 옵션은 없고 서버 설정 분석(wcs) 출력은 v0.6.26과 같습니다.
+
+### Security
+- WAR를 분석하면 콘솔의 진행 메시지 `analyzing ...`에 파일 경로 대신 `WEB-INF/weblogic.xml`의 원문(주석 포함)이 그대로 찍혔습니다. CI 로그에 운영 설정값이 남을 수 있었습니다(v0.6.25 이전 배포본에도 있던 문제). 이제 폴더와 WAR 모두 파일 경로만 찍습니다.
+
+### Fixed
+- `--java 17`만 주고 `--skip:classdecompile`로 클래스를 건너뛰면 분석은 `partial`인데 목표 점검은 `Ready`(`target.ready: true`)였습니다. Java 11에서 JDK에서 빠진 API(JAXB 등)는 클래스의 import로 찾으므로, 클래스를 건너뛰면 쓰는지 알 수 없습니다. 이제 목표 Java가 11 이상이고 분석하지 않은 클래스(생략이나 디컴파일 실패)가 있으면 `변경 필요` 항목으로 알립니다. `--target`을 함께 주면 전처럼 서버 판정의 확인 필요 항목도 나옵니다.
+- `--baseline`에서 폴더를 심볼릭 링크로 바꾸면(v0.6.26부터 링크 대상은 읽지 않음) 그 아래에 있던 이전 이슈가 `resolved`로 나왔습니다. 생략한 경로를 파일 하나로만 비교했기 때문입니다. 이제 생략한 경로가 폴더면 그 아래 모든 파일의 이전 항목을 `unverified`로 둡니다. 이름만 같게 시작하는 다른 폴더(`conf`와 `conf2`)는 영향을 받지 않습니다.
+- 내려받기용으로 둔 클래스(`downloads/Example.class`) 하나가 앱의 최소 Java를 올렸습니다. Java 8 앱에 Java 17 클래스 하나를 두면 최소 Java가 17이 되고 `--java 8`에서 차단되었습니다(폴더와 WAR 모두). 이제 웹 앱(`WEB-INF`나 `BOOT-INF`가 있는 입력)은 클래스 경로(`WEB-INF/classes`, `BOOT-INF/classes`)의 클래스만 최소 Java에 반영합니다. jar에 이미 적용하던 규칙(`WEB-INF/lib`만)과 같습니다. 서버가 만든 JSP 클래스(`WEB-INF/.warjspwork` 등)도 반영하지 않으며, 이슈 분석에는 전처럼 씁니다. `WEB-INF`나 `BOOT-INF`가 없는 입력은 모든 클래스를 봅니다.
+- web.xml이 Servlet 7.0이면 같은 보고서에서 Tomcat 9.0을 추천하면서 목표 점검은 호환되는 Tomcat이 없다고 했습니다. 추천은 Servlet 5.x, 6.x만 jakarta로 보고 나머지를 9.0으로 보냈기 때문입니다. 이제 추천과 `--target` 점검이 같은 호환성 표(9.0은 4.0, 10.1은 6.0, 11.0은 6.1까지)를 쓰고, 표를 넘는 버전은 Tomcat 버전을 `지원 대상 중 추천 없음`으로 표시합니다(`summary.json`의 `tomcatVersion`도 같음).
+
+### Changed
+- src README의 릴리스 절차에, 배포 저장소에 넣은 최종 jar로 배포 README의 사용 예제를 실행해 버전과 옵션을 확인하는 단계를 넣었습니다.
+- 내장 보안 데이터를 다시 받았고 v0.6.26과 같습니다(OSV 2026-12-07 7,156건, CISA KEV 2026-12-07 1,815건, endoflife.date 2026-12-08, Retire.js 2026-12-08 80개 라이브러리).
+
+### Tested
+- `sh tests/run.sh`에 사례 24개를 더했습니다(모두 129개): WAR와 폴더에서 weblogic.xml 원문이 표준 출력과 표준 오류에 없는지, 클래스 속 JAXB와 `--java 17`의 클래스 생략(`--java 8`은 그대로 `Ready`), 심볼릭 링크로 바뀐 폴더의 `--baseline`(NIO와 `--skip:nio`, 이름이 비슷한 `conf2`는 `resolved`), `downloads/`와 `WEB-INF/.warjspwork`의 Java 17 클래스(폴더와 WAR, `WEB-INF`가 없는 폴더는 반영), Servlet 7.0의 추천과 `--target`. v0.6.26 배포본에서는 이 중 15건이 실패합니다.
+- `python3 tests/input_safety.py`, `python3 tests/wcs/verify.py` 37개, audit 79개, `pdf_check`, MaskTest, 샘플 13개 통과. wcs 출력 99개가 v0.6.26 배포본과 같습니다. 실제 Java 5 컴파일(182개 클래스)과 실행 검증 통과.
+- 전수 테스트: 공용 테스트 환경의 WAR 164개, EAR 안의 WAR 37개, 웹 앱 폴더 287개(모두 488개)를 v0.6.26(Java 17), v0.6.27(Java 17), v0.6.27(Java 8)으로 실행했습니다. 모두 종료 코드 0이었고, 결과 CSV와 `summary.json`(분석 시각과 버전 제외)은 v0.6.26과 488개 모두 같습니다. 콘솔에 weblogic.xml 원문이 찍힌 입력은 v0.6.26의 73개에서 0개가 되었습니다. Java 8과 Java 17의 차이는 v0.6.26과 같은 14개(디컴파일한 코드 문구)입니다.
+
 ## v0.6.26 (2026-12-08)
 
 분석할 앱의 파일을 읽는 방식을 안전하게 바꾼 버전입니다. 설정 XML의 외부 엔티티, 앱 밖을 가리키는 심볼릭 링크, 아주 큰 텍스트 파일 때문에 앱 밖의 내용이 결과에 들어가거나 실행이 멈추지 않게 했습니다. JSP와 설정 파일을 읽는 문자셋을 고르는 `--encoding`을 더했습니다. test_was 앱 488개의 결과와 wcs 출력 99개는 v0.6.25와 같습니다.

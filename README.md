@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.26)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.27)
 
 `appscan.jar` 하나로 두 가지를 합니다. 실행에는 이 파일 하나만 있으면 됩니다.
 
@@ -356,7 +356,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - `resolved`(해소): 이전에 있었고, 이번에 분석한 파일에서 사라진 항목입니다. 파일을 지운 경우도 해소입니다.
 - `remaining`(잔존): 이전에도 이번에도 있는 항목입니다.
 - `new`(신규): 이번에 새로 생긴 항목입니다.
-- `unverified`(미확인): 이전에 있었지만 이번 실행이 그 파일을 분석하지 못해 해소 여부를 알 수 없는 항목입니다. `--skip:classdecompile`로 클래스를 건너뛰었거나 디컴파일에 실패한 클래스가 있으면 클래스 항목이, 읽지 못한 JSP나 설정 파일, 열지 못한 폴더(권한 없음 등) 아래의 모든 파일, 분석하지 못한 web.xml이나 weblogic.xml, `--skip:jspworking`으로 뺀 파일의 항목이 여기에 들어갑니다. 분석을 생략한 것이 해소로 보이지 않게 하기 위해서입니다.
+- `unverified`(미확인): 이전에 있었지만 이번 실행이 그 파일을 분석하지 못해 해소 여부를 알 수 없는 항목입니다. `--skip:classdecompile`로 클래스를 건너뛰었거나 디컴파일에 실패한 클래스가 있으면 클래스 항목이, 읽지 못한 JSP나 설정 파일, 열지 못한 폴더(권한 없음 등)와 심볼릭 링크로 바뀐 폴더 아래의 모든 파일, 분석하지 못한 web.xml이나 weblogic.xml, `--skip:jspworking`으로 뺀 파일의 항목이 여기에 들어갑니다. 분석을 생략한 것이 해소로 보이지 않게 하기 위해서입니다.
 - PDF 결론 페이지에 해소, 잔존, 신규, 미확인 수가 나오고, 신규가 있으면 "먼저 할 일" 맨 앞(실제 공격 확인 취약점 다음)에 규칙별로 들어갑니다. 미확인이 있으면 줄어든 건수를 해소로 읽지 말라는 안내가 붙습니다.
 - 이슈 상세의 규칙 제목에 그 규칙의 이전 대비 수가, 표의 "이전 대비" 열에 행마다 신규나 잔존이 나옵니다(신규와 미확인은 주황색). 이번에 하나도 남지 않은 규칙은 절 끝 "이번 실행에서 사라진 규칙"에 나옵니다. 판정 페이지에는 규칙별 표가 있습니다.
 - 비교는 종료 코드에 영향을 주지 않습니다.
@@ -368,7 +368,7 @@ Baseline : data/1764600000000_shop/findings.csv
 
 - JSP나 설정 파일(`.properties`, `.xml`)을 읽지 못하면(권한 없음 등) 그 파일만 건너뛰고 나머지는 분석합니다. 경로와 사유를 `[Incomplete]`에 남기고 종료 코드 3으로 끝납니다. 요약 표의 `JSP : Failed`, `Configuration : Failed`에 개수가 나옵니다. 한 파일이 8 MiB 문자를 넘어도 같은 방식으로 읽기 실패로 셉니다.
 - JSP와 설정 파일은 기본으로 UTF-8로 읽습니다. v0.6.25까지는 실행한 PC의 기본 문자셋으로 읽었으므로, 한국어 Windows에서 EUC-KR이나 MS949로 저장한 앱을 분석하던 경우에는 `--encoding MS949`를 줍니다. 주지 않으면 한글이 깨진 문자로 읽히지만 오류로 나오지는 않습니다.
-- 디렉터리 안의 심볼릭 링크는 경로만 세고 링크가 가리키는 파일이나 폴더는 읽지 않습니다. 앱 밖의 파일을 분석해 결과에 남기지 않기 위해서입니다.
+- 디렉터리 안의 심볼릭 링크는 경로만 세고 링크가 가리키는 파일이나 폴더는 읽지 않습니다. 앱 밖의 파일을 분석해 결과에 남기지 않기 위해서입니다. `--baseline`으로 비교하면 링크 아래에 있던 이전 항목은 해소가 아니라 미확인으로 나옵니다.
 - 폴더를 열지 못하면(권한 없음 등) 그 폴더만 건너뛰고 나머지 폴더는 계속 읽습니다. 경로와 사유를 `[Incomplete]`와 표준 오류에 남기고 종료 코드 3으로 끝나며, `--baseline`에서는 그 폴더 아래의 이전 항목을 해소가 아니라 미확인으로 둡니다.
 - PDF 결론 페이지 다음 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로(JavaScript 파일과 키 파일이 있으면 그 행도) 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 이름, MANIFEST, pom.properties와 모든 클래스 머리의 Java 버전까지)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
@@ -485,6 +485,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - 형식이 알려진 토큰(AWS 액세스 키 ID, GitHub, GitLab, Slack, Google API, Stripe, npm, PyPI 토큰, Slack 웹훅 주소)은 앞 4자만 남기고 `****`로 바꿉니다(`AKIA****`). 어느 규칙의 근거에 들어가든 같습니다.
 
 - `webxml.log`의 context-param과 init-param 표처럼 이름과 값을 따로 쓰는 곳에서는, 이름이 위 규칙에 맞으면(`db.password`) 값 전체를 `****`로 바꾸고, 아니면 값 안의 URL 비밀번호와 토큰을 같은 규칙으로 바꿉니다.
+- 콘솔의 진행 메시지(`analyzing WEB-INF/weblogic.xml ...`)에는 파일 경로만 나옵니다. v0.6.26까지는 WAR를 분석하면 이 줄에 `weblogic.xml`의 원문(주석 포함)이 그대로 찍혔습니다. CI 로그 등에 남은 이전 출력이 있으면 확인하십시오.
 - 디버그 출력(`-d`)은 읽은 파일의 내용을 찍지 않고 파일 이름, 요소 이름, 길이만 찍습니다. jar의 `MANIFEST.MF`도 원문 대신 jar 경로와 식별한 이름만 찍습니다. 이름과 떨어진 값은 비밀번호인지 알 수 없기 때문입니다. 나머지 디버그 줄도 위 규칙을 거칩니다.
 
 정해진 형태만 바꾸므로, 다른 이름의 변수에 든 비밀번호는 그대로 남을 수 있습니다. 보고서를 밖으로 보내기 전에 확인하십시오.
@@ -645,8 +646,8 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 
 Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으로 봅니다. 어느 쪽을 쓰는지로 대상 Tomcat 버전도 정합니다.
 
-- `javax.*`를 쓰면 Tomcat 9.0, `jakarta.*`를 쓰면 Tomcat 10.1 이상, web.xml이 Servlet 6.1이면 Tomcat 11.0입니다. 둘을 함께 쓰면 "혼용"으로 표시하고 한쪽으로 통일하라고 안내합니다. import가 없으면 web.xml 버전과 Spring Boot(2는 javax, 3은 jakarta), Spring Framework(5는 javax, 6은 jakarta) 버전을 봅니다. `javax`에서 10.1 이상으로 가려면 코드를 `jakarta`로 바꾸거나 Apache Tomcat Migration Tool for Jakarta EE로 변환해야 합니다.
-- 최소 Java 버전은 앱 클래스 파일과 `WEB-INF/lib`의 jar(jar마다 모든 클래스의 머리를 읽음. `module-info.class`와 `META-INF/versions/`는 제외) 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17, Spring 4는 6, Spring 3은 5)나 Tomcat(9.0은 Java 8, 10.1은 11, 11.0은 17)의 요구가 더 높으면 그쪽을 따릅니다. 근거에 어느 클래스나 jar 때문인지 적습니다. 클래스 버전은 파일 목록을 읽을 때 클래스 파일 머리에서 읽으므로 `--skip:classdecompile`로 디컴파일을 건너뛰어도 같은 값이 나옵니다.
+- `javax.*`를 쓰면 Tomcat 9.0, `jakarta.*`를 쓰면 Tomcat 10.1 이상, web.xml이 Servlet 6.1이면 Tomcat 11.0입니다. 그보다 높은 버전(예: 7.0)은 지원하는 Tomcat(9.0은 4.0, 10.1은 6.0, 11.0은 6.1까지)이 없으므로 Tomcat 버전을 `지원 대상 중 추천 없음`으로 표시하며, `--target`의 점검과 같은 표를 씁니다. 둘을 함께 쓰면 "혼용"으로 표시하고 한쪽으로 통일하라고 안내합니다. import가 없으면 web.xml 버전과 Spring Boot(2는 javax, 3은 jakarta), Spring Framework(5는 javax, 6은 jakarta) 버전을 봅니다. `javax`에서 10.1 이상으로 가려면 코드를 `jakarta`로 바꾸거나 Apache Tomcat Migration Tool for Jakarta EE로 변환해야 합니다.
+- 최소 Java 버전은 앱이 읽는 클래스(`WEB-INF/classes`, `BOOT-INF/classes`)와 `WEB-INF/lib`의 jar(jar마다 모든 클래스의 머리를 읽음. `module-info.class`와 `META-INF/versions/`는 제외) 중 가장 높은 버전으로 정하고, 프레임워크(Spring Boot 3, Spring 6은 Java 17, Spring 4는 6, Spring 3은 5)나 Tomcat(9.0은 Java 8, 10.1은 11, 11.0은 17)의 요구가 더 높으면 그쪽을 따릅니다. 근거에 어느 클래스나 jar 때문인지 적습니다. 내려받기용으로 둔 클래스(`downloads/Tool.class`)나 서버가 만든 JSP 클래스(`WEB-INF/.warjspwork`)처럼 클래스 경로 밖의 파일은 반영하지 않습니다. `WEB-INF`나 `BOOT-INF`가 없는 입력(클래스 폴더 등)은 모든 클래스를 봅니다. 클래스 버전은 파일 목록을 읽을 때 클래스 파일 머리에서 읽으므로 `--skip:classdecompile`로 디컴파일을 건너뛰어도 같은 값이 나옵니다.
 - PDF 결론 페이지의 결론 아래에 대상 Tomcat 버전, 최소 Java 버전, 각각의 근거, 배포를 막는 기능(주황색), 구현체 때문에 괜찮은 기능을 적습니다. `summary.log`에는 `TO-BE Tomcat Version`과 `Minimum Java`가 나옵니다.
 
 참고용이며, 이슈 목록은 사람이 직접 확인해야 합니다.
@@ -664,7 +665,7 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 | Java 버전 | 목표 Java가 Tomcat의 요구(9.0은 8, 10.1은 11, 11.0은 17)보다 낮은 경우, 앱의 클래스나 라이브러리가 더 높은 Java로 컴파일된 경우 |
 | Java 11에서 빠진 API | 목표 Java가 11 이상인데 JAXB(`javax.xml.bind`), JAX-WS(`javax.xml.ws`, `javax.jws`, `javax.xml.soap`), `javax.activation`, CORBA(`org.omg`)를 쓰고 해당 jar가 `WEB-INF/lib`에 없는 경우 |
 
-- 배포 차단은 아니지만 할 일은 `변경 필요`로 나옵니다: 세션 클러스터링, `--wcs` 서버 설정에 없는 JNDI 이름, 클래스를 분석하지 않아 확인하지 못한 경우, 분석이 끝까지 되지 않은 경우, `--java` 없이 `--target`만 준 경우(Java 버전은 점검하지 않고 필요한 버전만 알림).
+- 배포 차단은 아니지만 할 일은 `변경 필요`로 나옵니다: 세션 클러스터링, `--wcs` 서버 설정에 없는 JNDI 이름, 클래스를 분석하지 않아 확인하지 못한 경우(`--java` 11 이상만 줘도, 분석하지 않은 클래스가 있으면 JDK에서 빠진 API를 확인하지 못했다고 알립니다), 분석이 끝까지 되지 않은 경우, `--java` 없이 `--target`만 준 경우(Java 버전은 점검하지 않고 필요한 버전만 알림).
 - 문제 없이 확인한 항목은 `확인됨`으로 함께 적습니다.
 - 결과는 세 곳에 나옵니다. `summary.log`와 콘솔의 요약 표에 `Target`(예: `Tomcat 10.1, Java 17`)과 `Target : Result`(`Ready`, `Changes needed (n)`, `Blocked (n)`) 행이 생기고 표 아래에 `[Target] blocker: ...` 줄이 붙습니다. PDF 결론 페이지의 권장 서버 아래에 "목표 환경" 항목이 생깁니다. `summary.json`의 `target`에 같은 내용이 들어갑니다.
 - 종료 코드는 바뀌지 않습니다. 자동화에서는 `summary.json`의 `target.ready`나 `target.blockers`를 봅니다.
