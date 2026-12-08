@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.25)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.26)
 
 `appscan.jar` 하나로 두 가지를 합니다. 실행에는 이 파일 하나만 있으면 됩니다.
 
@@ -123,6 +123,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb all.zip
 java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 java -jar appscan.jar -f /u01/apps/shop.war --wcs tomcat.txt --wcs httpd.txt
 java -jar appscan.jar -f /u01/apps/shop.war --target tomcat:10.1 --java 17
+java -jar appscan.jar -f /u01/apps/legacy.war --encoding MS949
 
 ```
 
@@ -251,6 +252,7 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
 | `--target tomcat:<버전>` | 이미 정한 대상 서버를 기준으로 점검. `tomcat:9.0`, `tomcat:10.1`, `tomcat:11.0` ([목표 환경 점검](#목표-환경-점검)) |
 | `--java <버전>` | 이미 정한 Java 버전(8, 11, 17, 21 등)을 기준으로 점검. `--target` 없이도 쓸 수 있습니다 |
 | `--wcs <파일>` | 저장한 wcs 출력을 `summary.pdf`에 싣고 앱의 JNDI 이름을 대조. 서버마다 한 번씩 여러 번 줄 수 있습니다 ([PDF로 보기](#서버-설정-결과를-pdf로)) |
+| `--encoding <문자셋>` | JSP와 설정 파일(`web.xml`, `.properties`, `.xml` 등)을 읽을 문자셋. 기본은 UTF-8이고, EUC-KR이나 MS949로 저장한 앱이면 `MS949`처럼 Java가 지원하는 이름을 줍니다. 지원하지 않는 이름은 종료 코드 2 |
 
 `--skip:`은 `--skip:classdecompile,nio`처럼 쉼표로 묶을 수 있습니다. 등록되지 않은 옵션이나 `--skip:` 값은 오타일 수 있으므로 종료 코드 2로 끝납니다.
 
@@ -260,7 +262,7 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
 |---|---|
 | 0 | 정상 종료 |
 | 1 | 입력 파일 없음, WAR 파일 읽기 실패, `--baseline`, `--vulndb`, `--jsdb`, `--wcs` 파일 없음 |
-| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, `--baseline` 파일이 findings.csv가 아님, `--vulndb` 파일에 OSV 권고가 없음, `--jsdb` 파일이 Retire.js 저장소가 아님, `--wcs` 파일에 wcs 결과(제목이나 표)가 없음) |
+| 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, 지원하지 않는 `--encoding` 문자셋, `--baseline` 파일이 findings.csv가 아님, `--vulndb` 파일에 OSV 권고가 없음, `--jsdb` 파일이 Retire.js 저장소가 아님, `--wcs` 파일에 wcs 결과(제목이나 표)가 없음) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
 
@@ -364,7 +366,9 @@ Baseline : data/1764600000000_shop/findings.csv
 
 요약 표 마지막 줄의 `Analysis`는 `Complete`, `Partial (classes skipped)`, `Incomplete (n)` 중 하나입니다. `Incomplete`면 일부를 분석하지 못한 것이고, 그 이유가 표 아래 `[Incomplete]`로 나옵니다. PDF 결론 페이지에도 같은 내용이 들어갑니다. 요약 표의 `Java Class : Analyzed`, `Failed`, `Skipped`로 클래스 중 몇 개를 실제로 분석했는지 볼 수 있습니다.
 
-- JSP나 설정 파일(`.properties`, `.xml`)을 읽지 못하면(권한 없음 등) 그 파일만 건너뛰고 나머지는 분석합니다. 경로와 사유를 `[Incomplete]`에 남기고 종료 코드 3으로 끝납니다. 요약 표의 `JSP : Failed`, `Configuration : Failed`에 개수가 나옵니다.
+- JSP나 설정 파일(`.properties`, `.xml`)을 읽지 못하면(권한 없음 등) 그 파일만 건너뛰고 나머지는 분석합니다. 경로와 사유를 `[Incomplete]`에 남기고 종료 코드 3으로 끝납니다. 요약 표의 `JSP : Failed`, `Configuration : Failed`에 개수가 나옵니다. 한 파일이 8 MiB 문자를 넘어도 같은 방식으로 읽기 실패로 셉니다.
+- JSP와 설정 파일은 기본으로 UTF-8로 읽습니다. v0.6.25까지는 실행한 PC의 기본 문자셋으로 읽었으므로, 한국어 Windows에서 EUC-KR이나 MS949로 저장한 앱을 분석하던 경우에는 `--encoding MS949`를 줍니다. 주지 않으면 한글이 깨진 문자로 읽히지만 오류로 나오지는 않습니다.
+- 디렉터리 안의 심볼릭 링크는 경로만 세고 링크가 가리키는 파일이나 폴더는 읽지 않습니다. 앱 밖의 파일을 분석해 결과에 남기지 않기 위해서입니다.
 - 폴더를 열지 못하면(권한 없음 등) 그 폴더만 건너뛰고 나머지 폴더는 계속 읽습니다. 경로와 사유를 `[Incomplete]`와 표준 오류에 남기고 종료 코드 3으로 끝나며, `--baseline`에서는 그 폴더 아래의 이전 항목을 해소가 아니라 미확인으로 둡니다.
 - PDF 결론 페이지 다음 장의 분석 범위 표에 JSP, 클래스, 설정 파일, jar별로(JavaScript 파일과 키 파일이 있으면 그 행도) 찾은 수, 분석한 수, 생략한 수, 실패한 수와 무엇을 보는지(jar는 이름, MANIFEST, pom.properties와 모든 클래스 머리의 Java 버전까지)를 적습니다. 이슈가 0건일 때 실제로 몇 개 파일을 검사했는지 여기서 확인합니다.
 - web.xml이나 weblogic.xml이 올바른 XML이 아니면 그 파일을 건너뛰고, 권장 서버를 `Undetermined`로 둡니다. weblogic.xml이면 Session Cluster도 `Unknown`입니다.
@@ -499,7 +503,7 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - `Security` 절의 jar 수는 실제 jar 파일 수이고, 식별한 라이브러리 수는 따로 적습니다. 여러 라이브러리를 합친 jar는 하나의 jar에서 라이브러리가 여럿 나옵니다.
 - Spring Boot를 쓰는 앱이면, 권장 버전은 그 라이브러리 하나만 본 최소 수정 버전이므로 jar를 하나씩 올리기보다 Spring Boot 버전을 올려 Boot가 관리하는 의존 버전을 함께 맞추는 방법을 먼저 검토하라고 안내합니다(PDF는 보안 상세 머리에 한 번, `findings.csv`는 행마다).
 - PDF 결론 페이지, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
-- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-11-30 기준 1,810건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
+- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-12-07 기준 1,815건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
 - **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-08 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
 
 ###### 취약점 데이터 갱신 (`--vulndb`)
@@ -551,7 +555,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 
 ```text
 [...] vulnerability data : OSV Maven advisories (GitHub Advisory Database, CC-BY 4.0) snapshot 2026-12-07, 7156 advisories, 13254 rows, from vulndb/all.zip
-[...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.11.30 (released 2026-11-30), 1810 CVEs, from vulndb/known_exploited_vulnerabilities.json
+[...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.12.07 (released 2026-12-07), 1815 CVEs, from vulndb/known_exploited_vulnerabilities.json
 ```
 
 - `exploited (KEV)` 줄 끝이 `from appscan.jar 내장`이면 KEV 파일을 찾지 못한 것입니다. 파일 이름과 위치(`all.zip`과 같은 폴더)를 확인합니다.
