@@ -4,6 +4,23 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.24 (2026-12-08)
+
+v0.6.23의 이관 판정 코드를 검토해 찾은 문제 6건을 고친 버전입니다. 서버 설정 분석(wcs) 출력은 v0.6.23과 같고, 새 옵션은 없습니다.
+
+### Fixed
+- `--target`이 지원하지 않는 Servlet 버전을 `Ready`로 표시했습니다. Servlet 6.1을 선언한 앱에 `--target tomcat:10.1 --java 17`을 주면 권장 Tomcat은 11.0인데 목표 환경은 `ready: true`였습니다. 이제 web.xml의 Servlet 버전을 목표 Tomcat의 지원 상한(9.0은 4.0, 10.1은 6.0, 11.0은 6.1)과 대조해 넘으면 배포 차단으로 표시하고 필요한 Tomcat을 적습니다. 어느 Tomcat도 지원하지 않는 버전(7.0 등)은 호환되는 버전을 찾지 못했다고 알립니다.
+- jar의 컴파일 Java 버전을 클래스 처음 5개만 읽어, 앞쪽에 Java 8 클래스가 있고 Java 17 클래스가 뒤에 있으면 최소 Java가 낮게 나왔습니다. 이제 모든 클래스의 머리 8바이트를 읽어 가장 높은 버전을 씁니다(`module-info.class`와 `META-INF/versions/`는 전처럼 제외).
+- WAR의 맨 앞에 `META-INF/` 같은 디렉터리 항목이 있으면 이후 모든 파일의 경로에 그 이름이 붙어 `WEB-INF`를 알아보지 못했고, `downloads/`에 둔 jar까지 최소 Java에 반영했습니다. 이제 WAR의 파일 목록은 항목 이름 그대로(앱 루트 기준) 저장하며, 디렉터리 항목의 유무와 순서가 결과에 영향을 주지 않습니다.
+- web.xml의 Servlet 버전을 줄 단위 텍스트로 읽어 표기에 따라 결과가 달랐습니다. XML 선언과 `<web-app>`이 한 줄이면 선언의 `version="1.0"`을, 작은따옴표 속성은 못 읽었고, `version="6&#46;1"`처럼 문자 참조를 쓰면 다른 값으로 읽었습니다. 이제 파싱한 문서의 루트 요소 `version` 속성을 읽고, 속성이 없을 때만 DOCTYPE의 DTD로 판단합니다. 파싱하지 못한 web.xml만 텍스트로 읽습니다. 그 결과 여러 줄 DOCTYPE와 `j2ee/dtds/` 주소의 DTD(Servlet 2.2, 2.3)도 읽고, 설정값 문자열(`version="2.5"` 등)을 Servlet 버전으로 잘못 읽던 경우가 사라집니다.
+- `javax.transaction.xa.Xid`처럼 JDK가 제공하는 타입을 쓰는 것만으로 JTA 구현체 누락과 jakarta 변환 필요로 차단되었습니다. 이제 `javax.transaction.xa`는 네임스페이스 변환과 JTA 판정에서 뺍니다. `UserTransaction` 같은 JTA 타입은 전처럼 셉니다.
+- `summary.pdf`와 README가 jar의 Java 버전을 "클래스 몇 개"로 확인한다고 적었습니다. 실제 검사 범위인 모든 클래스의 머리로 고쳤습니다.
+
+### Tested
+- 전수 테스트: 공용 테스트 환경의 WAR 156개와 폴더 284개를 v0.6.23 배포본과 비교했습니다. 모두 정상 종료했고, 결과가 달라진 29건은 모두 위 수정에 해당합니다(web.xml 버전을 읽지 못하던 22건과 잘못 읽던 3건의 정정, `javax.transaction.xa`가 JTA에서 빠진 3건과 그에 따른 권장 서버 변화). 나머지는 `--skip:classdecompile`에서 최소 Java가 다른 것으로 검사 기준에 따른 차이입니다.
+- `sh tests/run.sh`에 사례 13개를 더했습니다(모두 105개): Servlet 6.1과 7.0의 목표 판정, 한 줄 XML 선언과 작은따옴표와 문자 참조의 버전, `javax.transaction.xa`와 `UserTransaction`, 순서가 다른 두 jar 각각의 최소 Java, WAR와 폴더에서 `downloads/`의 jar. v0.6.23 배포본에서는 이 중 6건이 실패합니다.
+- v0.6.23 배포본과 비교: wcs 출력 99개가 바이트까지 같고, 실제 WAR 하나의 결과 파일 11개가 같으며 `summary.pdf`는 분석 시각과 위 문구만 다릅니다. `verify.py`, audit 79개, `pdf_check`, MaskTest, 샘플 13개 통과. 실제 Java 5 컴파일(184개 클래스)과 실행 검증 통과.
+
 ## v0.6.23 (2026-12-08)
 
 정한 목표 환경으로 갈 수 있는지 점검하는 `--target`, 서버별 JNDI 대조표, 자동화용 `summary.json`을 더하고, 공용 테스트 환경의 앱 440개와 서버 8종에 대한 전수 테스트에서 찾은 문제 3건을 고친 버전입니다. 새 옵션을 쓰지 않으면 종료 코드와 기존 결과 파일은 아래 Fixed 항목 말고는 v0.6.22와 같고, 서버 설정 분석(wcs) 출력도 같습니다.
