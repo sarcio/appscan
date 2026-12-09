@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.29)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.30)
 
 `appscan.jar` 하나로 두 가지를 합니다. 실행에는 이 파일 하나만 있으면 됩니다.
 
@@ -286,6 +286,7 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
 | `--jsdb <jsrepository.json>` | 내장 데이터 대신 Retire.js 저장소 파일로 JavaScript 라이브러리를 대조 ([JavaScript 데이터 갱신](#javascript-데이터-갱신---jsdb)) |
 | `--target tomcat:<버전>` | 이미 정한 대상 서버를 기준으로 점검. `tomcat:9.0`, `tomcat:10.1`, `tomcat:11.0` ([목표 환경 점검](#목표-환경-점검)) |
 | `--java <버전>` | 이미 정한 Java 버전(8, 11, 17, 21 등)을 기준으로 점검. `--target` 없이도 쓸 수 있습니다 |
+| `--fail-on <기준>` | 보고서를 다 쓴 뒤 목표 점검 결과가 기준에 걸리면 종료 코드 5로 끝냅니다. `target-blocker`는 배포 차단이 있을 때, `target-change`는 차단이나 변경 필요(확인하지 못한 항목 포함)가 있을 때, 곧 `Ready`가 아닐 때입니다. `--target`이나 `--java`가 있어야 합니다 ([목표 환경 점검](#목표-환경-점검)) |
 | `--wcs <파일>` | 저장한 wcs 출력을 `summary.pdf`에 싣고 앱의 JNDI 이름을 대조. 서버마다 한 번씩 여러 번 줄 수 있습니다 ([PDF로 보기](#서버-설정-결과를-pdf로)) |
 | `--encoding <문자셋>` | JSP와 설정 파일(`web.xml`, `.properties`, `.xml` 등)을 읽을 문자셋. 기본은 UTF-8이고, EUC-KR이나 MS949로 저장한 앱이면 `MS949`처럼 Java가 지원하는 이름을 줍니다. 지원하지 않는 이름은 종료 코드 2 |
 
@@ -300,6 +301,7 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
 | 2 | 옵션 오류 (`-f` 누락, 옵션 값 누락, `-v` 범위 오류, 모르는 옵션이나 `--skip:` 값, 지원하지 않는 `--encoding` 문자셋, `--baseline` 파일이 findings.csv가 아님(헤더의 열 이름이나 순서가 다른 경우도 포함), `guide`에 옵션을 붙임, `--vulndb` 파일에 OSV 권고가 없음, `--jsdb` 파일이 Retire.js 저장소가 아님, `--wcs` 파일에 wcs 결과(제목이나 표)가 없음) |
 | 3 | 보고서 생성 완료, 일부 분석 실패 |
 | 4 | 결과 파일(로그, `summary.pdf`) 작성 실패 |
+| 5 | `--fail-on`으로 정한 기준에 목표 점검 결과가 걸림 (보고서는 모두 쓴 뒤입니다. 3이나 4와 겹치면 3, 4가 먼저 나옵니다) |
 
 ### 서버 설정 분석 (wcs)
 
@@ -703,7 +705,7 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 - 배포 차단은 아니지만 할 일은 `변경 필요`로 나옵니다: 세션 클러스터링, `--wcs` 서버 설정에 없는 JNDI 이름, 클래스를 분석하지 않아 확인하지 못한 경우(`--java` 11 이상만 줘도, 분석하지 않은 클래스가 있으면 JDK에서 빠진 API를 확인하지 못했다고 알립니다), 이름이 맞는 jar를 읽지 못해(권한 없음 등) 그 API가 들어 있는지 확인하지 못한 경우, 분석이 끝까지 되지 않은 경우, `--java` 없이 `--target`만 준 경우(Java 버전은 점검하지 않고 필요한 버전만 알림).
 - 문제 없이 확인한 항목은 `확인됨`으로 함께 적습니다.
 - 결과는 세 곳에 나옵니다. `summary.log`와 콘솔의 요약 표에 `Target`(예: `Tomcat 10.1, Java 17`)과 `Target : Result`(`Ready`, `Changes needed (n)`, `Blocked (n)`) 행이 생기고 표 아래에 `[Target] blocker: ...` 줄이 붙습니다. PDF 결론 페이지의 권장 서버 아래에 "목표 환경" 항목이 생깁니다. `summary.json`의 `target`에 같은 내용이 들어갑니다.
-- 종료 코드는 바뀌지 않습니다. 자동화에서는 `summary.json`의 `target.ready`나 `target.blockers`를 봅니다.
+- 종료 코드는 기본으로 바뀌지 않습니다. 빌드를 판정으로 멈추려면 `--fail-on target-blocker`(배포 차단이 있을 때) 또는 `--fail-on target-change`(`Ready`가 아닐 때)를 줍니다. 보고서와 `summary.json`을 모두 쓴 뒤 종료 코드 5로 끝나고, 이유를 표준 오류에 한 줄로 알립니다(예: `java -jar appscan.jar -f shop.war --target tomcat:10.1 --java 17 --fail-on target-blocker`). `summary.json`을 따로 읽는 단계 없이 `target.ready`와 `target.blockers`를 쓴 것과 같은 판정을 얻습니다.
 - 대상은 Tomcat만 받습니다. 다른 값이나 잘못된 Java 버전은 종료 코드 2로 끝납니다. 두 옵션을 주지 않으면 결과는 이전과 같습니다.
 
 #### summary.json
