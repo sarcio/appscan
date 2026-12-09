@@ -4,6 +4,28 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.28 (2026-12-09)
+
+`--target`과 `--java` 점검의 판정을 자동화가 믿고 쓸 수 있게 한 버전입니다. `summary.json`의 목표 점검 항목에 근거를 넣었고, 검토에서 찾은 문제 6건을 고쳤습니다. 새 옵션은 없고 서버 설정 분석(wcs) 출력은 v0.6.27과 같습니다.
+
+### Added
+- `summary.json`의 `target.items[]`에 세 필드를 더했습니다(스키마는 `appscan-summary/1` 그대로, 기존 키는 바뀌지 않음). `rule`은 릴리스가 바뀌어도 유지되는 규칙 ID(`servlet.version`, `namespace`, `framework.namespace`, `java.class-version`, `java.removed-api.jaxb`, `server.javaee.jpa`, `jndi.names` 등), `evidence`는 판정에 쓴 파일(앱 루트 기준 경로, 없으면 빈 배열), `checked`는 점검을 실제로 했는지입니다. 클래스를 건너뛰었거나 jar를 읽지 못했거나 `--java`를 주지 않아 못 본 항목은 `checked: false`라서, 자동화에서 "문제 없음"과 "확인 못 함"을 가를 수 있습니다. PDF와 `summary.log`의 문장은 그대로입니다.
+
+### Fixed
+- `--java 11` 이상에서 JDK에서 빠진 API(JAXB, JAX-WS 등)를 jar 이름만 보고 있다고 판정했습니다. 클래스가 하나도 없는 `saaj-api-1.3.jar`를 `WEB-INF/lib`에 넣으면 `javax.xml.ws.Service`를 쓰는 앱의 차단이 사라지고 `ready: true`가 되었습니다. 이제 jar 안의 클래스에서 앱이 import한 클래스(예: `javax/xml/ws/Service.class`)가 실제로 있는지 확인합니다. 이름은 상관없어서 `shared-api.jar`로 바꾼 jar도 클래스가 있으면 인정하고, 한 API 그룹에서 여러 클래스를 import하면 모두 있어야 합니다. 중첩 클래스(`javax.xml.bind.JAXBElement.GlobalScope`)는 jar의 `JAXBElement$GlobalScope.class`와 맞춥니다.
+- 읽을 수 없는 jar(권한 없음 등)는 이름이 맞아도 인정하지 않습니다. 그 API가 들어 있는지 확인하지 못했다는 `변경 필요`(`checked: false`, jar 경로 포함)로 기록하고 `ready`는 `false`입니다. 이전에는 이름만 맞으면 종료 코드 0, `complete`, `ready: true`가 나왔습니다.
+- web.xml이 Servlet 6.0(Jakarta EE)인데 코드가 `javax.*`를 import하면 추천은 Tomcat 10.1 이상, `--target tomcat:10.1`은 배포 차단으로 서로 달랐습니다. 이제 추천도 둘을 함께 평가해 `혼용 (javax와 jakarta)`으로 내고, 이유에 `javax.*`를 쓰는 파일을 적습니다. `--target`의 `namespace` 항목 근거에는 그 파일과 web.xml이 함께 들어갑니다.
+- `--baseline`에 열 순서를 바꾼 `findings.csv`(예: `file`과 `line` 열을 맞바꾼 것)를 주면 같은 이슈가 해소 1건과 신규 1건으로 집계되었습니다. 헤더 일부만 보고 고정된 열 번호로 읽었기 때문입니다. 이제 헤더 8개 열의 이름과 순서가 모두 맞는지 비교 전에 확인하고, 다르면 종료 코드 2로 끝납니다.
+
+### Changed
+- 내장 보안 데이터를 다시 받았습니다(OSV 2026-12-08 7,157건, CISA KEV 2026-12-08 1,815건, endoflife.date 2026-12-09, Retire.js 2026-12-09 80개 라이브러리).
+- 클래스가 없는 jar나 읽을 수 없는 jar를 JAXB, JAX-WS용으로 넣어 두고 `Ready`를 받던 앱은 이제 차단이나 `변경 필요`로 나옵니다. 의도한 변화입니다.
+
+### Tested
+- `sh tests/run.sh`에 사례 10개를 더했습니다(모두 139개): 규칙 ID, 근거 파일, `checked`가 summary.json에 나오는지(JAXB, 클래스를 건너뛴 경우, namespace), 이름만 같은 jar와 클래스가 있는 jar(`ready` 변화), 이름을 바꾼 jar, `chmod 000`으로 읽을 수 없는 jar, 중첩 클래스 import, Servlet 6.0 web.xml과 javax 코드의 혼용(추천과 `--target`), 열 순서를 바꾼 `--baseline`. 새 사례 가운데 9건은 수정 전 빌드에서 실패하는 것을 확인했습니다. 기존 JAXB 사례의 `jaxb-api-2.3.1.jar`는 클래스가 없는 가짜여서 `JAXBContext.class`를 넣었습니다.
+- `python3 tests/input_safety.py`, `python3 tests/wcs/verify.py`, audit 79개, `pdf_check`, MaskTest, 샘플 13개(데이터를 갱신했는데도 기대 결과와 같음) 통과. wcs 출력 99개가 v0.6.27 배포본과 같습니다. 실제 Java 5 컴파일(182개 클래스)과 실행 검증 통과.
+- 전수 테스트: 공용 테스트 환경의 WAR 164개, EAR 안의 WAR 37개, 웹 앱 폴더 287개(모두 488개)를 v0.6.27 소스에 새 데이터를 넣어 만든 jar(Java 17)와 v0.6.28(Java 17, Java 8)로 실행했습니다. 모두 종료 코드 0이었고, 결과 CSV와 `summary.json`(분석 시각과 버전 제외)은 두 jar에서 488개 모두 같습니다. 전수 실행은 `--target`을 주지 않아 목표 점검 항목은 이 비교에 들어 있지 않고, 그 부분은 `tests/run.sh`의 사례가 확인합니다. Java 8과 Java 17의 차이는 v0.6.27과 같은 14개 입력에서만 나오며 디컴파일러가 쓴 변수 이름과 형 변환 표기, 그리고 petstore.war의 줄 번호 하나입니다.
+
 ## v0.6.27 (2026-12-08)
 
 v0.6.26을 검토해 찾은 문제 5건을 고친 버전입니다. 설정 원문이 콘솔에 찍히던 문제와, 검사하지 않은 것을 `Ready`나 `resolved`로 판정하던 문제가 먼저입니다. 새 옵션은 없고 서버 설정 분석(wcs) 출력은 v0.6.26과 같습니다.
