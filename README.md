@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.31)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.32)
 
 `appscan.jar` 하나로 두 가지를 합니다. 실행에는 이 파일 하나만 있으면 됩니다.
 
@@ -286,6 +286,7 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
 | `--jsdb <jsrepository.json>` | 내장 데이터 대신 Retire.js 저장소 파일로 JavaScript 라이브러리를 대조 ([JavaScript 데이터 갱신](#javascript-데이터-갱신---jsdb)) |
 | `--target tomcat:<버전>` | 이미 정한 대상 서버를 기준으로 점검. `tomcat:9.0`, `tomcat:10.1`, `tomcat:11.0` ([목표 환경 점검](#목표-환경-점검)) |
 | `--java <버전>` | 이미 정한 Java 버전(8, 11, 17, 21 등)을 기준으로 점검. `--target` 없이도 쓸 수 있습니다 |
+| `--lint naming` | 앱 자체 Java 코드의 이름 규칙(패키지, 클래스, 메소드, 필드, 상수, 변수와 매개변수)도 검사합니다. 기본은 꺼져 있고, 이관 판정(`--target`)과 종료 코드에는 영향이 없습니다 ([이름 규칙 검사](#이름-규칙-검사)) |
 | `--fail-on <기준>` | 보고서를 다 쓴 뒤 목표 점검 결과가 기준에 걸리면 종료 코드 5로 끝냅니다. `target-blocker`는 배포 차단이 있을 때, `target-change`는 차단이나 변경 필요(확인하지 못한 항목 포함)가 있을 때, 곧 `Ready`가 아닐 때입니다. `--target`이나 `--java`가 있어야 합니다 ([목표 환경 점검](#목표-환경-점검)) |
 | `--wcs <파일>` | 저장한 wcs 출력을 `summary.pdf`에 싣고 앱의 JNDI 이름을 대조. 서버마다 한 번씩 여러 번 줄 수 있습니다 ([PDF로 보기](#서버-설정-결과를-pdf로)) |
 | `--encoding <문자셋>` | JSP와 설정 파일(`web.xml`, `.properties`, `.xml` 등)을 읽을 문자셋. 기본은 UTF-8이고, EUC-KR이나 MS949로 저장한 앱이면 `MS949`처럼 Java가 지원하는 이름을 줍니다. 지원하지 않는 이름은 종료 코드 2 |
@@ -531,18 +532,18 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 라이브러리 취약점(jar와 JavaScript), 코드와 설정의 취약 패턴, 요청값의 흐름, 배포물에 남은 키를 봅니다. 결과는 PDF의 `Security` 절과 결론 페이지 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`, `javascript.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
 
-**라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-08 기준 7,157건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
+**라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-09 기준 7,194건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
 
 - jar의 `META-INF/maven/.../pom.properties`에서 정확한 좌표를 읽습니다. 여러 라이브러리를 합친(shaded) jar는 들어 있는 것을 모두 봅니다.
 - `pom.properties`가 없으면 파일 이름(`commons-collections-3.2.1.jar`, `name_1.2.3.jar`)으로, 이름에 버전이 없으면 MANIFEST의 버전으로 식별합니다. OSGi 번들 이름(`org.springframework.web-3.0.5.RELEASE.jar`는 `org.springframework:spring-web`)과 WebLogic이 다시 묶은 jar(`com.bea.core.apache.log4j_1.2.13.jar`는 `log4j:log4j`)도 알아봅니다. 이름만으로는 틀릴 수 있어서 데이터에 있는 이름으로만 정하고, 권장 조치에 "실제 라이브러리와 버전이 맞는지 먼저 확인"을 붙입니다. `libraries.csv`의 `note`에 식별하지 못한 이유(이름에 버전 없음, 이 이름의 권고 없음, 여러 그룹에 같은 이름)가 나옵니다. 취약점 데이터에 이름이 없어도, 이름이 정해진 계열(Spring 핵심 모듈, Spring Boot, Security, Data, Batch, Cloud 등, iBATIS, MyBatis-Spring, `tomcat-embed-*`)은 좌표를 정합니다.
 - CRITICAL과 HIGH는 취약점마다 한 행, MODERATE와 LOW는 jar마다 한 행으로 묶습니다.
 - 권장 버전은 수정 버전을 따라 올라가며 데이터 기준 알려진 취약점이 더 없는 가장 낮은 버전입니다. 수정 버전이 없는 취약점이 남으면 그렇다고 적습니다.
-- 권장 조치에는 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 함께 적습니다(예: "logback-core: 현재 1.2.3. 1.5.34 이상으로 올리고(취약점 데이터 2026-12-08 기준 알려진 취약점이 없는 가장 낮은 버전), ..."). 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다. 근거는 행마다 CVE 번호(없으면 GHSA ID)입니다.
+- 권장 조치에는 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 함께 적습니다(예: "logback-core: 현재 1.2.3. 1.5.34 이상으로 올리고(취약점 데이터 2026-12-09 기준 알려진 취약점이 없는 가장 낮은 버전), ..."). 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다. 근거는 행마다 CVE 번호(없으면 GHSA ID)입니다.
 - `Security` 절의 jar 수는 실제 jar 파일 수이고, 식별한 라이브러리 수는 따로 적습니다. 여러 라이브러리를 합친 jar는 하나의 jar에서 라이브러리가 여럿 나옵니다.
 - Spring Boot를 쓰는 앱이면, 권장 버전은 그 라이브러리 하나만 본 최소 수정 버전이므로 jar를 하나씩 올리기보다 Spring Boot 버전을 올려 Boot가 관리하는 의존 버전을 함께 맞추는 방법을 먼저 검토하라고 안내합니다(PDF는 보안 상세 머리에 한 번, `findings.csv`는 행마다).
 - PDF 결론 페이지, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
-- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-12-08 기준 1,815건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
-- **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-09 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
+- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-12-09 기준 1,821건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
+- **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-10 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
 
 ###### 취약점 데이터 갱신 (`--vulndb`)
 
@@ -592,8 +593,8 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 **4. 어떤 데이터를 썼는지 확인합니다.** 실행 로그 앞부분에 두 줄이 나옵니다.
 
 ```text
-[...] vulnerability data : OSV Maven advisories (GitHub Advisory Database, CC-BY 4.0) snapshot 2026-12-08, 7157 advisories, 13255 rows, from vulndb/all.zip
-[...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.12.08 (released 2026-12-08), 1815 CVEs, from vulndb/known_exploited_vulnerabilities.json
+[...] vulnerability data : OSV Maven advisories (GitHub Advisory Database, CC-BY 4.0) snapshot 2026-12-09, 7194 advisories, 13339 rows, from vulndb/all.zip
+[...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.12.09 (released 2026-12-09), 1821 CVEs, from vulndb/known_exploited_vulnerabilities.json
 ```
 
 - `exploited (KEV)` 줄 끝이 `from appscan.jar 내장`이면 KEV 파일을 찾지 못한 것입니다. 파일 이름과 위치(`all.zip`과 같은 폴더)를 확인합니다.
@@ -612,7 +613,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 **JavaScript 라이브러리 취약점(`SEC-VULN-JS`).** 서버의 jar와 따로, 브라우저에서 실행되는 JavaScript 라이브러리도 봅니다. `package.json`이 없는 레거시 웹 앱처럼 파일을 복사해 둔 경우가 대상입니다.
 
 - WAR 안의 `.js` 파일과, jar가 브라우저에 내주는 `META-INF/resources/` 아래의 `.js`(WebJars)를 읽습니다.
-- [Retire.js](https://github.com/RetireJS/retire.js)의 저장소 데이터(80개 라이브러리, 이 버전은 2026-12-09 기준)로 식별하고 대조합니다. 식별은 데이터에 적힌 방법대로 파일 해시(SHA-1), 파일 내용(머리 주석이나 코드의 버전 문자열), 파일 이름, 경로 순서로 합니다. 이름을 바꾼 파일(`lib.js`)도 내용으로 찾고, 여러 라이브러리를 합친 번들에서도 버전 문자열이 남아 있으면 찾습니다. 근거에 어떤 방법으로 식별했는지 적고, 파일 이름이나 경로로만 식별했으면 실제 버전을 먼저 확인하라고 덧붙입니다.
+- [Retire.js](https://github.com/RetireJS/retire.js)의 저장소 데이터(80개 라이브러리, 이 버전은 2026-12-10 기준)로 식별하고 대조합니다. 식별은 데이터에 적힌 방법대로 파일 해시(SHA-1), 파일 내용(머리 주석이나 코드의 버전 문자열), 파일 이름, 경로 순서로 합니다. 이름을 바꾼 파일(`lib.js`)도 내용으로 찾고, 여러 라이브러리를 합친 번들에서도 버전 문자열이 남아 있으면 찾습니다. 근거에 어떤 방법으로 식별했는지 적고, 파일 이름이나 경로로만 식별했으면 실제 버전을 먼저 확인하라고 덧붙입니다.
 - 라이브러리 이름의 파일(`bootstrap.min.js`)인데 버전을 찾지 못하면 `javascript.csv`에 `file name, version unknown`으로만 남기고 대조하지 않습니다.
 - 파일과 라이브러리마다 한 건으로, 심각도별 수와 CVE(없으면 GHSA ID나 요약), 알려진 취약점이 없는 가장 낮은 버전을 권장 조치에 적습니다. 지원이 끝난 버전(jQuery 1.x, 2.x, Bootstrap 3 이하 등)은 Retire.js가 권고로 올려 두었으므로 함께 나옵니다.
 - 패턴 하나가 파일 하나에 0.5초 넘게 걸리면 그 방법만 건너뛰어 큰 번들 파일 때문에 실행이 멈추지 않게 합니다.
@@ -731,6 +732,25 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 # 여러 앱의 결과를 한 줄씩 모으기 (jq)
 jq -r '[.application.name, .recommendedServer, .minimumJava, .analysis.status, .findings] | @tsv' data/*/summary.json
 ```
+
+### 이름 규칙 검사
+
+`--lint naming`을 주면 앱 자체 코드(`WEB-INF/classes`)의 이름이 Java 규칙을 따르는지 함께 봅니다. 이관과는 별개의 점검이라 기본으로는 켜지지 않고, 켜도 `--target` 판정과 종료 코드는 그대로입니다. 결과는 `findings.csv`와 `summary.pdf`에 `NAMING-*` 규칙으로 나옵니다.
+
+| 규칙 ID | 기준 | 신뢰도 |
+|---|---|---|
+| `NAMING-PACKAGE` | 소문자 영문과 숫자만 (`com.shop`) | high |
+| `NAMING-CLASS` | UpperCamelCase (`UserService`) | high |
+| `NAMING-METHOD` | lowerCamelCase (`getUser`) | high |
+| `NAMING-FIELD` | lowerCamelCase (`userName`). `static`이지만 `final`이 아닌 필드도 여기에 해당 | high |
+| `NAMING-CONSTANT` | `static final`은 UPPER_SNAKE_CASE (`MAX_COUNT`) | high |
+| `NAMING-VARIABLE` | 지역 변수와 매개변수는 lowerCamelCase | low |
+
+- 클래스, 메소드, 필드, 상수 이름은 바이트코드에 있는 그대로이고, 줄 번호는 디컴파일 결과 기준입니다. 지역 변수와 매개변수 이름은 `-g`로 빌드했을 때만 원래 이름이고, 아니면 디컴파일러가 붙인 이름이라 신뢰도를 낮게 표시합니다(`var1_1` 같은 디컴파일러 이름은 건너뜁니다).
+- `$`가 든 생성 이름(`access$000`, 익명 클래스), 컴파일된 JSP 클래스(`_jspService`가 있는 클래스), RMI와 JAX-RPC가 만든 `_Stub`, `_Tie` 클래스, `serialVersionUID`, `WEB-INF/lib`의 라이브러리는 보지 않습니다.
+- 예외: 타입이 `Logger`나 `Log`인 `static final` 필드의 `log`, `logger`, 밑줄을 떼면 Java 키워드가 되는 이름(`_return`), Axis 빈의 밑줄 이름. 그 밖의 `_Impl`, `_Helper`, `_Holder` 같은 이름은 그대로 알립니다.
+- 고칠 이름을 함께 보여 줍니다(`description_b`는 `descriptionB`, `s_instance`는 `instance`). `static`이지만 `final`이 아닌 `MAX_SIZE` 같은 필드는 이름이 틀린 것인지 `final`이 빠진 것인지 코드만으로 알 수 없어 두 가지를 모두 안내합니다. 같은 프로퍼티의 필드와 getter, setter는 한 건으로 묶고 "(also ...)"로 나머지 이름을 보입니다. 스캔은 이름을 바꾸지 않습니다. 공개 getter와 setter의 이름은 외부 코드가 쓸 수 있어 적용 여부는 작성자가 정합니다.
+- 같은 이름은 파일과 종류별로 한 번만, 처음 나온 줄로 알립니다. `--skip:classdecompile`과 함께 쓰면 검사할 소스가 없어 아무것도 나오지 않습니다.
 
 ### 서버 설정 분석 (wcs)
 

@@ -4,6 +4,17 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.32 (2026-12-10)
+
+이름 규칙 검사 `--lint naming`을 넣은 버전입니다. 옵션을 주지 않은 호출의 분석 방식, 종료 코드, 서버 설정 분석(wcs) 출력은 v0.6.31과 같습니다(내장 보안 데이터를 새로 받은 것만 다릅니다).
+
+### Added
+- `--lint naming`: 앱 자체 Java 코드의 이름 규칙(패키지, 클래스, 메소드, 필드, 상수, 변수와 매개변수)을 검사합니다. 기본은 꺼져 있고 `--target` 판정과 종료 코드에는 영향이 없으며, 옵션이 없을 때의 출력은 그대로입니다. 규칙 ID는 `NAMING-PACKAGE`, `NAMING-CLASS`, `NAMING-METHOD`, `NAMING-FIELD`, `NAMING-CONSTANT`, `NAMING-VARIABLE`입니다. 컴파일된 JSP 클래스와 `_Stub`, `_Tie` 클래스는 생성 코드라 건너뜁니다. 변수와 매개변수는 `-g` 없이 빌드하면 디컴파일러가 이름을 붙이므로 신뢰도를 낮게(low) 표시합니다.
+- 이름 규칙의 예외와 표시 방식: 타입이 `Logger`나 `Log`인 `static final` 필드의 이름 `log`, `logger`는 상수 규칙에서 뺍니다. 밑줄을 떼면 Java 키워드가 되는 이름(`_return`, `_class`)과 Axis 빈의 밑줄 이름은 허용합니다. 이름 때문에 `static`이지만 `final`이 아닌 대문자 필드(`MAX_SIZE`)는 "값이 바뀌면 `maxSize`로, 재할당을 막으려면 `final`로"라고 안내하고 어느 쪽인지 단정하지 않습니다. 이름이 틀린 경우에는 `descriptionB`, `AccountImpl`, 접두어를 뗀 `instance`처럼 고칠 이름을 함께 보여 줍니다. 같은 프로퍼티의 `description_b`, `getDescription_b`, `setDescription_b`는 한 건으로 묶고 나머지 이름을 "(also ...)"로 붙입니다. 이름을 자동으로 바꾸지는 않습니다.
+
+### Changed
+- 내장 보안 데이터를 다시 받았습니다(OSV 2026-12-09 7,194건, CISA KEV 2026-12-09 1,821건, endoflife.date 2026-12-10, Retire.js 2026-12-10 80개 라이브러리).
+
 ## v0.6.31 (2026-12-09)
 
 세 도구의 대화형 입력을 견준 검토에서 나온 지적을 고친 버전입니다. 분석 결과와 옵션은 v0.6.30과 같습니다.
