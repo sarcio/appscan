@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.32)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.33)
 
 `appscan.jar` 하나로 두 가지를 합니다. 실행에는 이 파일 하나만 있으면 됩니다.
 
@@ -542,8 +542,8 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 - `Security` 절의 jar 수는 실제 jar 파일 수이고, 식별한 라이브러리 수는 따로 적습니다. 여러 라이브러리를 합친 jar는 하나의 jar에서 라이브러리가 여럿 나옵니다.
 - Spring Boot를 쓰는 앱이면, 권장 버전은 그 라이브러리 하나만 본 최소 수정 버전이므로 jar를 하나씩 올리기보다 Spring Boot 버전을 올려 Boot가 관리하는 의존 버전을 함께 맞추는 방법을 먼저 검토하라고 안내합니다(PDF는 보안 상세 머리에 한 번, `findings.csv`는 행마다).
 - PDF 결론 페이지, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
-- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-12-09 기준 1,821건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
-- **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-10 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
+- **실제 공격 확인(KEV).** 미국 CISA가 실제 공격에 쓰인 것으로 확인한 취약점 목록(Known Exploited Vulnerabilities, 이 버전은 2026-12-10 기준 1,825건)에 있는 CVE는 권장 조치 앞에 "실제 공격에 쓰인 것이 확인된 취약점입니다(CISA KEV, 등록일). 가장 먼저 처리."를 붙이고, PDF 결론 페이지과 `Security` 표의 `KEV` 열에 표시합니다. 표는 KEV가 있는 라이브러리부터 보여 줍니다. 랜섬웨어에 쓰인 것으로 알려진 경우도 적습니다.
+- **지원 종료(`SEC-EOL-LIB`).** Spring Boot, Spring Framework, Spring Security, Log4j, Hibernate ORM, Struts, Tomcat, Jetty, Camel, Quarkus는 [endoflife.date](https://endoflife.date)의 지원 주기와 대조해(이 버전은 2026-12-11 기준), 지원이 끝난 주기(예: Spring Boot 2.2, 2020-10-16 종료)를 제품과 주기마다 한 건으로 알립니다. 지금 알려진 취약점이 없어도 새 취약점의 수정 버전이 나오지 않기 때문입니다. 권장 조치에 지원 중인 가장 낮은 주기와 그 최신 버전을 적습니다. endoflife.date 목록의 가장 오래된 주기보다 오래된 버전(예: Spring 2.5)도 지원 종료로 봅니다. endoflife.date에 없지만 공식적으로 끝난 프로젝트(Apache iBATIS, Commons HttpClient 3, Codehaus XFire)는 appscan이 따로 근거와 대체 제품을 적어 알립니다.
 
 ###### 취약점 데이터 갱신 (`--vulndb`)
 
@@ -594,7 +594,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 
 ```text
 [...] vulnerability data : OSV Maven advisories (GitHub Advisory Database, CC-BY 4.0) snapshot 2026-12-09, 7194 advisories, 13339 rows, from vulndb/all.zip
-[...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.12.09 (released 2026-12-09), 1821 CVEs, from vulndb/known_exploited_vulnerabilities.json
+[...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.12.10 (released 2026-12-10), 1825 CVEs, from vulndb/known_exploited_vulnerabilities.json
 ```
 
 - `exploited (KEV)` 줄 끝이 `from appscan.jar 내장`이면 KEV 파일을 찾지 못한 것입니다. 파일 이름과 위치(`all.zip`과 같은 폴더)를 확인합니다.
@@ -613,7 +613,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 **JavaScript 라이브러리 취약점(`SEC-VULN-JS`).** 서버의 jar와 따로, 브라우저에서 실행되는 JavaScript 라이브러리도 봅니다. `package.json`이 없는 레거시 웹 앱처럼 파일을 복사해 둔 경우가 대상입니다.
 
 - WAR 안의 `.js` 파일과, jar가 브라우저에 내주는 `META-INF/resources/` 아래의 `.js`(WebJars)를 읽습니다.
-- [Retire.js](https://github.com/RetireJS/retire.js)의 저장소 데이터(80개 라이브러리, 이 버전은 2026-12-10 기준)로 식별하고 대조합니다. 식별은 데이터에 적힌 방법대로 파일 해시(SHA-1), 파일 내용(머리 주석이나 코드의 버전 문자열), 파일 이름, 경로 순서로 합니다. 이름을 바꾼 파일(`lib.js`)도 내용으로 찾고, 여러 라이브러리를 합친 번들에서도 버전 문자열이 남아 있으면 찾습니다. 근거에 어떤 방법으로 식별했는지 적고, 파일 이름이나 경로로만 식별했으면 실제 버전을 먼저 확인하라고 덧붙입니다.
+- [Retire.js](https://github.com/RetireJS/retire.js)의 저장소 데이터(80개 라이브러리, 이 버전은 2026-12-11 기준)로 식별하고 대조합니다. 식별은 데이터에 적힌 방법대로 파일 해시(SHA-1), 파일 내용(머리 주석이나 코드의 버전 문자열), 파일 이름, 경로 순서로 합니다. 이름을 바꾼 파일(`lib.js`)도 내용으로 찾고, 여러 라이브러리를 합친 번들에서도 버전 문자열이 남아 있으면 찾습니다. 근거에 어떤 방법으로 식별했는지 적고, 파일 이름이나 경로로만 식별했으면 실제 버전을 먼저 확인하라고 덧붙입니다.
 - 라이브러리 이름의 파일(`bootstrap.min.js`)인데 버전을 찾지 못하면 `javascript.csv`에 `file name, version unknown`으로만 남기고 대조하지 않습니다.
 - 파일과 라이브러리마다 한 건으로, 심각도별 수와 CVE(없으면 GHSA ID나 요약), 알려진 취약점이 없는 가장 낮은 버전을 권장 조치에 적습니다. 지원이 끝난 버전(jQuery 1.x, 2.x, Bootstrap 3 이하 등)은 Retire.js가 권고로 올려 두었으므로 함께 나옵니다.
 - 패턴 하나가 파일 하나에 0.5초 넘게 걸리면 그 방법만 건너뛰어 큰 번들 파일 때문에 실행이 멈추지 않게 합니다.
@@ -748,7 +748,7 @@ jq -r '[.application.name, .recommendedServer, .minimumJava, .analysis.status, .
 
 - 클래스, 메소드, 필드, 상수 이름은 바이트코드에 있는 그대로이고, 줄 번호는 디컴파일 결과 기준입니다. 지역 변수와 매개변수 이름은 `-g`로 빌드했을 때만 원래 이름이고, 아니면 디컴파일러가 붙인 이름이라 신뢰도를 낮게 표시합니다(`var1_1` 같은 디컴파일러 이름은 건너뜁니다).
 - `$`가 든 생성 이름(`access$000`, 익명 클래스), 컴파일된 JSP 클래스(`_jspService`가 있는 클래스), RMI와 JAX-RPC가 만든 `_Stub`, `_Tie` 클래스, `serialVersionUID`, `WEB-INF/lib`의 라이브러리는 보지 않습니다.
-- 예외: 타입이 `Logger`나 `Log`인 `static final` 필드의 `log`, `logger`, 밑줄을 떼면 Java 키워드가 되는 이름(`_return`), Axis 빈의 밑줄 이름. 그 밖의 `_Impl`, `_Helper`, `_Holder` 같은 이름은 그대로 알립니다.
+- 예외: 타입이 `Logger`나 `Log`인 `static final` 필드의 `log`, `logger`, 밑줄을 떼면 Java 키워드가 되는 이름(`_return`), Axis 빈의 밑줄 이름. 타입 이름이 `Logger`로 끝나면(`JeusLogger` 등) 그것도 로거로 봅니다. 그 밖의 `_Impl`, `_Helper`, `_Holder` 같은 이름은 그대로 알립니다.
 - 고칠 이름을 함께 보여 줍니다(`description_b`는 `descriptionB`, `s_instance`는 `instance`). `static`이지만 `final`이 아닌 `MAX_SIZE` 같은 필드는 이름이 틀린 것인지 `final`이 빠진 것인지 코드만으로 알 수 없어 두 가지를 모두 안내합니다. 같은 프로퍼티의 필드와 getter, setter는 한 건으로 묶고 "(also ...)"로 나머지 이름을 보입니다. 스캔은 이름을 바꾸지 않습니다. 공개 getter와 setter의 이름은 외부 코드가 쓸 수 있어 적용 여부는 작성자가 정합니다.
 - 같은 이름은 파일과 종류별로 한 번만, 처음 나온 줄로 알립니다. `--skip:classdecompile`과 함께 쓰면 검사할 소스가 없어 아무것도 나오지 않습니다.
 
