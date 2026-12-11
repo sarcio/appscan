@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.33)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.34)
 
 `appscan.jar` 하나로 두 가지를 합니다. 실행에는 이 파일 하나만 있으면 됩니다.
 
@@ -43,7 +43,7 @@ Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.33
 - WAR에 복사해 둔 JavaScript 라이브러리(`jquery.min.js` 등, jar 안의 WebJar 포함)를 식별해 알려진 취약점과 대조합니다(Retire.js 데이터 내장, `--jsdb`로 교체).
 - 배포물에 남은 개인키 파일, 개인키가 든 키 저장소, 형식이 알려진 토큰(AWS, GitHub, Slack 등)을 찾습니다. 값은 어떤 출력에도 쓰지 않습니다.
 - 요청값이 한 메서드(한 JSP) 안에서 SQL 실행이나 HTML 출력까지 가는 경로를 "읽은 곳, 조합한 곳, 쓴 곳" 줄 번호로 보여 줍니다.
-- 라이브러리 목록을 CycloneDX 형식 SBOM(`bom.cdx.json`)으로 내보냅니다. jar마다 WAR 안의 경로와 SHA-256을 넣어 좌표를 모르는 사내 jar도 다음 납품본과 비교할 수 있습니다.
+- 라이브러리 목록을 CycloneDX 형식 SBOM(`bom.cdx.json`)으로 내보내고, 두 납품본의 SBOM을 `bom-diff`로 견주어 라이브러리 추가, 제거, 버전 변경, 같은 이름의 jar 내용 변경을 찾습니다. jar마다 WAR 안의 경로와 SHA-256을 넣어 좌표를 모르는 사내 jar도 다음 납품본과 비교할 수 있습니다.
 - 모든 분석은 네트워크 없이 합니다. 폐쇄망에서 그대로 쓸 수 있습니다.
 - 이미 정한 대상 환경(`--target tomcat:10.1 --java 17`)을 기준으로 배포를 막는 항목과 바꿀 것을 점검하고, 분석 결과를 `summary.json`의 고정 필드로도 냅니다.
 - 이슈마다 규칙 ID, 위치, 권장 조치를 `findings.csv`로 내보내고, `--baseline`으로 이전 결과와 비교해 해소, 잔존, 신규 항목을 보여 줍니다.
@@ -260,6 +260,7 @@ java -jar appscan.jar -f shop.war --wcs tomcat.txt --wcs httpd.txt
   - httpd 지시자 목록은 파일, 범위(`IfModule ...`, `VirtualHost ...`), 지시자, 값의 4칸 표로 정리합니다.
 - **애플리케이션 보고서에 실을 때 (`--wcs`)**: `summary.pdf`의 이슈 상세 앞에 `Server Configuration` 절이 생깁니다.
   - 절 첫머리에 애플리케이션이 쓰는 JNDI 이름(`web.xml`의 `resource-ref`, 코드의 `lookup("...")` 문자열)을 서버에 등록된 리소스의 JNDI 이름과 대조한 결과가 나옵니다. 대조하는 칸은 Tomcat `Resource`의 name, WebLogic 8.1 `DataSource`의 JNDI Name, WebLogic 12와 14, WebSphere 8.5 `DataSource`의 jndi, JEUS 7과 8 `DataSource`의 export-name, JEUS 6 `Database`의 Name, WebSphere 6 JNDI 표입니다. 배포 경로처럼 다른 칸에 같은 글자가 있는 것은 등록으로 보지 않습니다.
+  - `weblogic.xml`이 앱의 이름을 서버의 이름에 연결해 둔 경우(`resource-description`, `resource-env-description`, `ejb-reference-description`의 `res-ref-name`과 `jndi-name`)에는 표에 `jdbc/Orders -> jdbc/OrdersProd`처럼 앱 이름과 서버 이름을 한 행에 적습니다. WebLogic 설정(`Domain` 절이 있거나 WebLogic 8의 `JNDI Name` 열이 있는 출력)에서는 연결된 이름을 찾고, 다른 서버 설정에서는 앱의 이름을 그대로 찾습니다. 다른 서버는 `weblogic.xml`을 읽지 않기 때문입니다.
   - 찾지 못한 이름은 `찾지 못함`으로 표시되므로, 대상 WAS에 같은 이름으로 등록하거나 애플리케이션의 이름을 바꿉니다. 리소스 표가 없는 설정(웹 서버, JNDI 이름을 출력하지 않는 WebLogic 8과 9 등)만 주면 `확인할 수 없음`으로 표시합니다.
   - `--wcs`를 여러 번 주면 표가 서버별 대조표로 바뀝니다. 행은 JNDI 이름, 열은 서버 설정 파일이고 칸마다 `등록됨`, `없음`, `확인 불가`(그 파일에 리소스 표가 없음)를 적습니다. 운영 노드 여러 대 가운데 한 곳에만 빠진 리소스가 그 행의 `없음`으로 드러나고, 결론 페이지에 "N개는 일부 서버 설정에만 있습니다"가 붙습니다.
   - `lookup("java:comp/env")`처럼 환경 컨텍스트만 찾는 호출과 `lookup("jdbc/" + name)`처럼 실행 중에 이름이 정해지는 호출은 리소스 이름이 아니므로 대조하지 않습니다.
@@ -421,7 +422,7 @@ Baseline : data/1764600000000_shop/findings.csv
 - **현재 서버(AS-IS)**: 서버 전용 설정 파일로 정합니다. `WEB-INF/weblogic.xml`이 있으면 WebLogic, `ibm-web-bnd`나 `ibm-web-ext`(`.xmi`, `.xml`)가 있으면 WebSphere, 둘 다 없으면 `Unknown`. 권장 서버(TO-BE)는 이와 별개로 코드가 무엇에 기대는지로 정합니다([Tomcat 배포 가능 여부](#tomcat-배포-가능-여부))
 - **web.xml**: Servlet 스펙 버전, 그리고 context-param, listener, taglib, servlet, servlet-mapping, filter, filter-mapping, ejb-local-ref, mime-mapping, persistence-context-ref, resource-env-ref, resource-ref의 개수와 내용
 - **weblogic.xml**: session-descriptor, servlet-descriptor, jsp-descriptor, charset-params, context-root. 세션 저장소(`PersistentStoreType` 또는 `persistent-store-type`)가 `replicated_if_clustered`면 클러스터 세션 복제를 쓰는 것으로 봅니다. `<wls:context-root>`처럼 네임스페이스 접두사가 붙은 요소도 읽습니다.
-- **JSP**: `<%@ page %>`의 `import`, `contentType`, `pageEncoding` 값, 하드코딩된 IP
+- **JSP**: `<%@ page %>`의 `import`, `contentType`, `pageEncoding` 값, 하드코딩된 IP. 페이지(`.jsp`, `.jspx`)뿐 아니라 여러 화면이 포함하는 조각(`.jspf`)과 태그 파일(`.tag`, `.tagx`)도 같은 방식으로 읽어, 공통 파일에만 있는 이슈도 그 파일의 줄 번호로 한 번씩 보고합니다. 요약의 JSP 수에도 들어갑니다. war와 압축을 푼 폴더가 같은 파일을 읽습니다.
 - **클래스**: procyon으로 디컴파일한 뒤 import한 클래스와 IP를 JSP와 같은 방식으로 찾고, 이슈 규칙을 적용. 디렉터리와 war는 같은 설정으로 디컴파일하므로 같은 앱이면 같은 결과가 나옵니다. 내부 클래스는 바깥 클래스의 소스에 포함되므로 따로 세지 않습니다.
 - **WebLogic이 미리 컴파일한 JSP**: `WEB-INF/classes/jsp_servlet` 아래 클래스는 JSP에서 생성된 WebLogic 전용 코드라서 Java Class 수에 넣지 않고 디컴파일하지도 않습니다. 요약 표의 `File Count : WebLogic precompiled JSP`에 개수가 나오고, 이슈 하나로 정리합니다. JSP 원본이 함께 있으면 지우면 되고, 원본 없이 이 클래스만 있으면 Tomcat에서 실행할 수 없으므로 권장 서버를 WebLogic으로 둡니다.
 - **JavaScript**: 모든 `.js` 파일과 jar의 `META-INF/resources/` 아래 `.js`에서 라이브러리와 버전을 식별합니다([보안 점검](#보안-점검))
@@ -532,13 +533,13 @@ import한 클래스는 JMS, EJB, JSF, JTA, JPA, StAX, JAX-WS, JAX-RS, Apache CXF
 
 보안 도구가 없는 환경에서도 이관하면서 같이 고칠 보안 문제를 찾도록, 라이브러리 취약점(jar와 JavaScript), 코드와 설정의 취약 패턴, 요청값의 흐름, 배포물에 남은 키를 봅니다. 결과는 PDF의 `Security` 절과 결론 페이지 요약, `findings.csv`의 `SEC-` 규칙, `libraries.csv`, `javascript.csv`에 나옵니다. `--baseline`으로 해소 여부도 다른 이슈처럼 추적됩니다. 보안 항목은 권장 서버 판정에는 영향을 주지 않습니다.
 
-**라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-09 기준 7,194건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
+**라이브러리 취약점.** 공개 취약점 데이터(GitHub Advisory Database의 Maven 권고, OSV 형식)와 오프라인으로 대조합니다. 기본은 jar에 넣어 둔 데이터(이 버전은 2026-12-11 기준 7,197건)이고, `--vulndb`로 더 최신 데이터를 지정할 수 있습니다([취약점 데이터 갱신](#취약점-데이터-갱신---vulndb)). 네트워크에 접속하지 않으므로 폐쇄망에서도 됩니다.
 
 - jar의 `META-INF/maven/.../pom.properties`에서 정확한 좌표를 읽습니다. 여러 라이브러리를 합친(shaded) jar는 들어 있는 것을 모두 봅니다.
 - `pom.properties`가 없으면 파일 이름(`commons-collections-3.2.1.jar`, `name_1.2.3.jar`)으로, 이름에 버전이 없으면 MANIFEST의 버전으로 식별합니다. OSGi 번들 이름(`org.springframework.web-3.0.5.RELEASE.jar`는 `org.springframework:spring-web`)과 WebLogic이 다시 묶은 jar(`com.bea.core.apache.log4j_1.2.13.jar`는 `log4j:log4j`)도 알아봅니다. 이름만으로는 틀릴 수 있어서 데이터에 있는 이름으로만 정하고, 권장 조치에 "실제 라이브러리와 버전이 맞는지 먼저 확인"을 붙입니다. `libraries.csv`의 `note`에 식별하지 못한 이유(이름에 버전 없음, 이 이름의 권고 없음, 여러 그룹에 같은 이름)가 나옵니다. 취약점 데이터에 이름이 없어도, 이름이 정해진 계열(Spring 핵심 모듈, Spring Boot, Security, Data, Batch, Cloud 등, iBATIS, MyBatis-Spring, `tomcat-embed-*`)은 좌표를 정합니다.
 - CRITICAL과 HIGH는 취약점마다 한 행, MODERATE와 LOW는 jar마다 한 행으로 묶습니다.
 - 권장 버전은 수정 버전을 따라 올라가며 데이터 기준 알려진 취약점이 더 없는 가장 낮은 버전입니다. 수정 버전이 없는 취약점이 남으면 그렇다고 적습니다.
-- 권장 조치에는 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 함께 적습니다(예: "logback-core: 현재 1.2.3. 1.5.34 이상으로 올리고(취약점 데이터 2026-12-09 기준 알려진 취약점이 없는 가장 낮은 버전), ..."). 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다. 근거는 행마다 CVE 번호(없으면 GHSA ID)입니다.
+- 권장 조치에는 라이브러리 이름, 현재 버전, 권장 버전, 데이터 기준일을 함께 적습니다(예: "logback-core: 현재 1.2.3. 1.5.34 이상으로 올리고(취약점 데이터 2026-12-11 기준 알려진 취약점이 없는 가장 낮은 버전), ..."). 앞자리 버전이 바뀌면 API와 설정 변경을 확인하라고 덧붙입니다. 근거는 행마다 CVE 번호(없으면 GHSA ID)입니다.
 - `Security` 절의 jar 수는 실제 jar 파일 수이고, 식별한 라이브러리 수는 따로 적습니다. 여러 라이브러리를 합친 jar는 하나의 jar에서 라이브러리가 여럿 나옵니다.
 - Spring Boot를 쓰는 앱이면, 권장 버전은 그 라이브러리 하나만 본 최소 수정 버전이므로 jar를 하나씩 올리기보다 Spring Boot 버전을 올려 Boot가 관리하는 의존 버전을 함께 맞추는 방법을 먼저 검토하라고 안내합니다(PDF는 보안 상세 머리에 한 번, `findings.csv`는 행마다).
 - PDF 결론 페이지, `Security` 절, 보안 이슈 상세에 데이터 출처(jar 내장 또는 `--vulndb` 경로)와 기준일을 적습니다. 기준일이 90일을 넘으면 `--vulndb`로 갱신하라는 안내가 붙습니다.
@@ -593,7 +594,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --vulndb vulndb/all.zip
 **4. 어떤 데이터를 썼는지 확인합니다.** 실행 로그 앞부분에 두 줄이 나옵니다.
 
 ```text
-[...] vulnerability data : OSV Maven advisories (GitHub Advisory Database, CC-BY 4.0) snapshot 2026-12-09, 7194 advisories, 13339 rows, from vulndb/all.zip
+[...] vulnerability data : OSV Maven advisories (GitHub Advisory Database, CC-BY 4.0) snapshot 2026-12-11, 7197 advisories, 13343 rows, from vulndb/all.zip
 [...] exploited (KEV)    : CISA Known Exploited Vulnerabilities catalog 2026.12.10 (released 2026-12-10), 1825 CVEs, from vulndb/known_exploited_vulnerabilities.json
 ```
 
@@ -672,13 +673,28 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 - JavaScript 라이브러리도 파일마다 넣습니다(`appscan:language`가 `JavaScript`). 여러 라이브러리가 든 번들 파일도 jar와 같은 방식입니다.
 - jar에서 찾은 취약점은 `vulnerabilities`에 CVE(없으면 GHSA ID), 심각도, 수정 버전, 실제 공격 확인 여부, 데이터 기준일과 함께 넣습니다.
 
+##### 두 납품본의 라이브러리 비교 (bom-diff)
+
+`java -jar appscan.jar bom-diff [-o <CSV 파일>] <이전 bom.cdx.json> <현재 bom.cdx.json>`
+
+두 번의 분석이 남긴 `bom.cdx.json`만 읽으므로 WAR를 다시 분석하지 않습니다(오프라인, Java 7 이상). 각 파일의 경로(`appscan:path`)와 SHA-256로 다음을 가려 냅니다.
+
+| 구분 | 뜻 |
+|---|---|
+| `content changed` | 경로와 버전이 같은데 SHA-256이 다름. 버전 표기가 부정확한 사내 jar를 바꿔 넣은 경우를 찾습니다 |
+| `version changed` | 같은 라이브러리의 버전이 다름. 파일 이름에 버전이 들어 있어 경로가 바뀐 경우도 여기에 나옵니다 |
+| `removed`, `added` | 이전에만 있거나 현재에만 있는 파일 |
+| `path changed` | 버전과 내용은 같고 경로만 다름(폴더를 옮김) |
+
+같은 경로의 파일을 먼저 짝지은 뒤, 남은 것은 같은 라이브러리(Maven 좌표, 없으면 이름)끼리 하나씩 짝짓습니다. `-o`를 주면 `change, library, old_path, old_version, old_sha256, new_path, new_version, new_sha256` 열의 CSV도 씁니다. 여러 라이브러리를 합친 jar 안의 라이브러리는 그 jar 파일의 일부로 보고 jar 단위로 비교합니다. 종료 코드는 `0` 비교를 마침(변경이 있어도 0), `1` 파일 없음, `2` 옵션 오류나 appscan이 쓴 `bom.cdx.json`이 아님, `4` CSV 작성 실패입니다.
+
 ##### Tomcat 배포 가능 여부
 
 보고서는 권장 서버를 "Apache Tomcat", "Java EE Compliant", "WebLogic", "WebSphere", "JBoss" 중 하나로 정합니다. 현재 서버(AS-IS)는 설정 파일로 정하지만, 권장 서버는 코드가 실제로 쓰는 서버 전용 API와 Java EE 기능으로 정합니다. 그래서 weblogic.xml만 있고 WebLogic API를 쓰지 않는 앱은 현재 서버가 WebLogic이어도 권장 서버가 Tomcat일 수 있고, 이때 weblogic.xml의 설정은 이슈로 남아 옮길 작업이 됩니다. web.xml이나 weblogic.xml을 분석하지 못했으면 판정하지 않고 "Undetermined"로 둡니다. Tomcat으로 판정될 상황인데 클래스를 건너뛰었거나 디컴파일하지 못한 클래스가 있으면 "Review Needed"로 둡니다. Tomcat 판정은 Java EE 사용 흔적이 없다는 데 근거하므로, 클래스가 빠지면 그 근거가 성립하지 않기 때문입니다.
 
 1. WebLogic 전용 타입을 import하거나 WebLogic 전용 어노테이션을 쓰거나, JSP가 원본 없이 WebLogic이 컴파일한 클래스로만 있으면 "WebLogic". 코드를 고치기 전에는 다른 서버에서 실행되지 않기 때문입니다. WebSphere 전용 타입이면 "WebSphere", JBoss 전용 타입이면 "JBoss"
 2. WebLogic이고 세션 저장소가 `replicated_if_clustered`면 Tomcat 불가(세션 클러스터 필요)
-3. web.xml에 `ejb-local-ref`가 있거나 EJB API를 import하면 Tomcat 불가(Tomcat에는 EJB 컨테이너가 없음)
+3. web.xml에 `ejb-local-ref`가 있거나 EJB API를 import하면 Tomcat 불가(Tomcat에는 EJB 컨테이너가 없음). `WEB-INF/sip.xml`이 `sip-app`에 SIP 서블릿(`servlet-class`)이나 리스너(`listener-class`)를 선언해도 Tomcat 불가입니다(SIP 서블릿 컨테이너가 필요하고 Tomcat에는 없음). 주석 안에 남겨 둔 선언은 세지 않고, 이때 권장 서버는 `Java EE Compliant`, 이유에 `SIP`가 나옵니다
 4. JPA, JAX-RS, JAX-WS, JTA, JMS API를 import하면, 그 구현체가 `WEB-INF/lib`(Spring Boot는 `BOOT-INF/lib`) 바로 아래에 없을 때만 Tomcat 불가. `downloads/`처럼 다른 곳에 둔 jar는 앱이 읽지 않으므로 이름이 같아도 구현체로 보지 않습니다(SBOM과 취약점 목록에는 그대로 나옵니다). 구현체를 앱에 넣어 두었으면 Tomcat에서도 동작하므로 막지 않습니다. 보는 구현체: JPA는 Hibernate, EclipseLink, OpenJPA, DataNucleus, JAX-RS는 Jersey, RESTEasy, CXF, Wink, JAX-WS는 CXF, Metro, Axis2, JTA는 Atomikos, Narayana, Bitronix, JOTM, Spring 트랜잭션(`spring-tx`), JMS는 ActiveMQ, Artemis, IBM MQ, TIBCO, Qpid 클라이언트
 5. 그 외에는 Tomcat 가능. "분석한 범위에서 배포를 막는 요소를 찾지 못했다"고 적고, 코드 수정이 필요하거나 식별하지 못한 요소 때문에 안 될 수도 있다는 문구가 붙습니다.
 
@@ -697,7 +713,7 @@ Java EE API는 `javax.*`와 `jakarta.*`(Jakarta EE 9 이후)를 같은 기능으
 | 항목 | 배포 차단으로 보는 경우 |
 |---|---|
 | 서버 전용 API | WebLogic, WebSphere, JBoss 전용 타입을 쓰는 경우 |
-| Java EE 기능 | EJB를 쓰거나, JPA, JAX-RS, JAX-WS, JTA, JMS를 쓰는데 구현체가 `WEB-INF/lib`에 없는 경우 |
+| Java EE 기능 | EJB를 쓰거나, JPA, JAX-RS, JAX-WS, JTA, JMS를 쓰는데 구현체가 `WEB-INF/lib`에 없는 경우, `WEB-INF/sip.xml`에 SIP 서블릿이나 리스너가 있는 경우(SIP 서블릿 컨테이너 필요) |
 | javax와 jakarta | Tomcat 10.1 이상인데 `javax.*`를 쓰는 경우, Tomcat 9.0인데 `jakarta.*`를 쓰는 경우, 둘을 섞어 쓰는 경우 |
 | 프레임워크 | Tomcat 10.1 이상인데 Spring Boot 2 / Spring Framework 5 이하인 경우, Tomcat 9.0인데 Spring Boot 3 / Spring Framework 6 이상인 경우 |
 | Java 버전 | 목표 Java가 Tomcat의 요구(9.0은 8, 10.1은 11, 11.0은 17)보다 낮은 경우, 앱의 클래스나 라이브러리가 더 높은 Java로 컴파일된 경우 |
