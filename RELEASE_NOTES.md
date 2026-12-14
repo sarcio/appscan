@@ -4,6 +4,23 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.35 (2026-12-14)
+
+모든 분석의 마지막에 결론을 보여 주고, `wcs -t httpd`가 Windows 시작 스크립트(`env.bat`)를 읽게 한 버전입니다. 앱 분석 결과 파일(`findings.csv`, `summary.json`, `summary.pdf`), 종료 코드, 서버 설정 분석(wcs) 출력은 v0.6.34와 같습니다. 달라진 것은 콘솔 마지막 줄, `httpd` 첫 표의 줄바꿈, 새로 받은 내장 보안 데이터입니다.
+
+### Added
+- 분석이 끝나면 콘솔 마지막에 결론을 보여 줍니다. 지금까지는 `guide`로 시작한 실행만 보고서 경로를 알려 줬습니다. `Analysis`는 분석 상태(`Complete`, `Partial`, `Incomplete`), `Target`은 `--target`을 준 경우 `Tomcat 10.1, Java 17 - Ready`(또는 `Changes needed (n)`, `Blocked (n)`), 주지 않은 경우 권장 서버와 최소 Java, Tomcat에 대한 차단 수(`recommended Java EE Compliant, Java 8 or later, 1 blocker(s) for Tomcat`), `Review`는 검토할 항목 수와 `--baseline`을 줬다면 `resolved`, `remaining`, `new`, `unverified` 수입니다. 그 아래에 `summary.pdf`, `summary.log`와 `summary.json`, `findings.csv`의 경로를 보여 줍니다. 숫자는 `summary.json`과 같습니다.
+- `wcs -t httpd`: Windows 시작 스크립트를 읽습니다(`-env`로 `.bat`이나 `.cmd` 파일 지정, 안 주면 `httpd.conf` 상위 폴더의 `env.bat`, `env.cmd`, 같은 폴더의 `env.bat`, 상위 폴더 `bin/env.bat`을 순서대로 찾음). `set NAME=값`, `set "NAME=값"`, `set /a NAME=식`(숫자, 변수, `+ - * / %`, 괄호), `%VAR%`, `%~dp0`을 처리합니다. `if`와 `for` 블록, `set /p`, `!VAR!`, 모르는 변수를 쓰는 값은 짐작하지 않고 `value not known` 경고로 알립니다. LENA for Windows처럼 `Include ${INSTALL_PATH}/conf/extra/*.conf`의 값을 `env.bat`이 정하는 설정에서 변수가 풀리지 않아 `Include` 파일이 모두 건너뛰어지던 문제를 줄입니다.
+
+### Changed
+- 내장 보안 데이터를 다시 받았습니다(OSV 2026-12-13 7,219건, CISA KEV 2026-12-11 1,826건, endoflife.date 2026-12-14, Retire.js 2026-12-14 80개 라이브러리).
+- `wcs -t httpd`의 첫 표(파일, 항목, 값)가 콘솔 창 너비(120자)를 넘지 않습니다. 긴 값은 `/` 뒤에서 끊어 같은 행의 다음 줄로 이어 씁니다. 좁은 창에서 표의 오른쪽 `|`가 다음 줄로 밀려 표가 흐트러지던 것을 고칩니다. 다른 표(Tomcat, WebLogic 등)는 열이 많아 같은 제한을 걸면 열이 너무 좁아져서 그대로 둡니다.
+
+### Tested
+- `sh tests/run.sh`에 사례 6개를 더했습니다(모두 209개): `--target`이 없는 실행의 결론 줄, `--baseline`을 준 실행의 비교 수, 차단된 지정 환경, 차단 수 표시, 보고서 줄이 한 번만 나오는지. 배포본(v0.6.34)에서는 모두 실패합니다.
+- `python3 tests/wcs/verify.py`에 `env.bat` 사례를 더했습니다(모두 38개): 변수 8개, `set /a`로 계산한 포트, 모르는 변수 경고, `Include` 파일 읽기, 표가 120자를 넘지 않는지. 배포본에서는 실패합니다. 예제는 `tests/wcs/data/httpd-lenaw/`입니다.
+- 실제 LENA for Windows의 시작 스크립트로는 확인하지 못했습니다. 위 형식은 문서에 있는 `env.bat` 문법으로 만든 예제입니다.
+
 ## v0.6.34 (2026-12-11)
 
 JSP 조각과 태그 파일 분석, `--wcs`의 `weblogic.xml` 이름 연결, 두 납품본의 라이브러리 비교(`bom-diff`), SIP 앱의 Tomcat 판정을 넣은 버전입니다. JSP 조각이나 태그 파일, `sip.xml`이 있는 앱은 기본 실행의 JSP 수, 이슈, 권장 서버가 달라질 수 있습니다. 그 밖의 분석 방식, 종료 코드, 서버 설정 분석(wcs) 출력은 v0.6.33과 같습니다(내장 보안 데이터를 새로 받은 것만 다릅니다).
