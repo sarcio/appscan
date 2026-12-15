@@ -12,8 +12,8 @@ appscan은 Apache License 2.0(`LICENSE`)으로 배포됩니다. 아래 구성 �
 | Noto Sans KR | Regular, 부분 추출본 | PDF에 임베딩하는 한글 폰트 | SIL OFL 1.1 | `src/main/java/io/sarc/appscan/result/NotoSansKR-Regular.ttf` |
 | GitHub Advisory Database (OSV 형식) | 2026-12-13 스냅샷 | 라이브러리 취약점 대조 | CC-BY 4.0 | `src/main/java/io/sarc/appscan/security/vulndb.tsv.gz` |
 | CISA Known Exploited Vulnerabilities | 2026.12.11 | 실제 공격에 쓰인 취약점 표시 | CC0 1.0 (미국 정부 저작물) | `src/main/java/io/sarc/appscan/security/kev.tsv.gz` |
-| endoflife.date | 2026-12-14 스냅샷 | 지원이 끝난 프레임워크 버전 표시 | MIT | `src/main/java/io/sarc/appscan/security/eol.tsv.gz` |
-| Retire.js 저장소 데이터 (`jsrepository.json`) | 2026-12-14 받음 | JavaScript 라이브러리 식별과 취약점 대조 | Apache 2.0 | `src/main/java/io/sarc/appscan/security/jsrepo.json.gz` |
+| endoflife.date | 2026-12-15 스냅샷 | 지원이 끝난 프레임워크 버전 표시 | MIT | `src/main/java/io/sarc/appscan/security/eol.tsv.gz` |
+| Retire.js 저장소 데이터 (`jsrepository.json`) | 2026-12-15 받음 | JavaScript 라이브러리 식별과 취약점 대조 | Apache 2.0 | `src/main/java/io/sarc/appscan/security/jsrepo.json.gz` |
 
 라이선스 전문은 `licenses/` 폴더에 있습니다: `Apache-2.0.txt`, `slf4j-MIT.txt`, `OFL-NotoSansKR.txt`.
 

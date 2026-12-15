@@ -4,6 +4,19 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.37 (2026-12-15)
+
+서버 설정 분석(wcs)의 표를 콘솔 창 너비(120자)에 맞춘 버전입니다. 앱 분석 방식, 결과 파일(`findings.csv`, `summary.json`, `summary.pdf`), 종료 코드는 v0.6.36과 같습니다. wcs 출력은 콘솔 표의 모양과 Tomcat Connector 표가 둘로 나뉜 것 말고는 같습니다. 내장 보안 데이터는 다시 받았고, endoflife.date와 Retire.js 데이터는 기준일만 바뀌고 내용은 v0.6.36과 같습니다.
+
+### Changed
+- wcs: 콘솔 창에 출력할 때 120자보다 넓은 표는 가장 넓은 열부터 한 글자씩 좁히고, 긴 값과 열 제목은 같은 행의 다음 줄로 이어 씁니다. 지금까지는 값이 긴 표(예: Tomcat Connector 257자, httpd mod_jk 221자, JEUS 7 189자)가 창 너비에서 접혀 오른쪽 테두리가 어긋났습니다. 포트나 on/off 같은 짧은 열은 그대로 두고, 열은 12자 밑으로 좁히지 않습니다. `secret=(not set)`, `keystorePass=(set, hidden)` 같은 비밀값 표시는 줄을 나누지 않습니다(나뉘면 콘솔 출력의 마스킹이 표시를 알아보지 못해 값을 `(hidden)`으로 바꾸고 표가 어긋났습니다).
+- wcs: 파일로 저장하거나(`> tomcat.txt`) 파이프로 넘기는 출력은 지금처럼 값마다 한 줄로 둡니다. `wcs-pdf`와 `--wcs`가 저장된 출력을 한 줄에 한 행으로 읽기 때문입니다(두 줄로 나뉜 값은 두 행이 되고, 긴 JNDI 이름은 대조되지 않습니다). httpd 지시자 목록의 120자 맞춤(v0.6.35)도 같은 규칙을 따릅니다. `-Dwcs.table.width=N`으로 너비를 직접 정할 수 있고, `0`은 좁히지 않습니다. Java 5는 콘솔과 파일을 구별하지 못하므로 좁히지 않습니다.
+- wcs `-t tomcat`: Connector 표를 둘로 나눴습니다. 첫 표는 port, protocol, address, maxThreads / executor, acceptCount, maxConnections, timeout이고, 이어지는 `Connector TLS and extra` 표가 port, TLS, extra입니다. 9열은 열마다 12자로 줄여도 120자에 들어가지 않기 때문입니다. `wcs-pdf`와 `--wcs`의 PDF에도 두 표로 나옵니다.
+
+### Tested
+- `python3 tests/wcs/verify.py`에 사례 2개를 더했습니다(모두 40개): 8개 제품의 표가 콘솔 배치에서 120자 안이고 모든 행이 테두리와 같은 길이이며 비밀값 표시가 그대로인지, 저장된 출력이 `-Dwcs.table.width=0`의 출력과 같은지. 실제 Java 5 검증에 콘솔 배치의 Tomcat 표 검사를 더했습니다.
+- 가상 터미널(pty)에서 Java 8, 17, 21, 25로 실행해 표가 120자로 좁혀지고, 같은 명령을 파일로 저장하면 좁혀지지 않는지 확인했습니다.
+
 ## v0.6.36 (2026-12-14)
 
 저장된 분석 결과를 콘솔에서 읽는 `view`를 넣고, 첫 도움말에 용도별 시작 명령을 보여 주는 버전입니다. 분석 방식, 결과 파일(`findings.csv`, `summary.json`, `summary.pdf`), 종료 코드, 서버 설정 분석(wcs) 출력은 v0.6.35와 같습니다. 내장 보안 데이터도 v0.6.35와 같은 스냅숏입니다(다시 받았지만 바뀐 것이 없음).
