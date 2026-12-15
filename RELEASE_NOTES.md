@@ -4,6 +4,22 @@
 
 appscan은 Java 웹 애플리케이션(war 또는 디렉터리)을 분석해 다른 WAS, 특히 Apache Tomcat으로 옮길 때 확인할 항목을 보고서로 만드는 도구입니다.
 
+## v0.6.38 (2026-12-15)
+
+`bom-diff`의 CSV를 다른 결과 CSV와 같은 형식으로 쓰고, 같은 일을 하던 코드를 하나로 모은 버전입니다. 앱 분석 방식, 결과 파일(`findings.csv`, `summary.json`, `summary.pdf`, `baseline.csv`, `libraries.csv`), 종료 코드, 서버 설정 분석(wcs) 출력, `view`와 `guide`의 화면은 v0.6.37과 같습니다. 내장 보안 데이터도 v0.6.37과 같은 스냅숏입니다(다시 받았지만 바뀐 것이 없음).
+
+### Changed
+- `bom-diff -o`의 CSV가 `findings.csv`와 같은 형식이 됩니다. `=`, `+`, `-`, `@`로 시작하는 값(납품받은 SBOM의 라이브러리 이름이나 경로)은 앞에 `'`를 붙여 스프레드시트가 수식으로 실행하지 않게 하고, UTF-8 BOM을 붙여 엑셀에서 한글 경로가 깨지지 않게 하며, 줄 끝은 CRLF입니다. 값이 일반 문자뿐이면 내용은 이전과 같고, 줄 끝과 맨 앞 BOM만 달라집니다.
+
+### Internal
+- CSV 읽기와 쓰기를 `Csv` 하나로 모았습니다(`findings.csv`, `baseline.csv`, `libraries.csv`, `structure.csv`, `access.csv`, `bom-diff`, `--baseline`, `view`). 결과 파일은 v0.6.37과 같습니다(legacyshop의 분석과 `--baseline` 결과를 바이트 단위로 비교).
+- XML 파서 설정을 `SafeXml` 하나로 모았습니다(wcs의 server.xml 등, `web.xml`과 `weblogic.xml`, 접근 제어 읽기). 외부 엔티티, DTD, XInclude를 막고 엔티티 확장에 한도를 두는 설정이 네 곳에서 같아졌습니다. 이전에도 외부 엔티티는 막고 있었고, 설정이 곳마다 달랐던 것을 맞춘 것입니다. wcs 출력 99건은 v0.6.37과 같습니다.
+- `guide`와 `view`가 질문 반복, `q`와 `h` 처리, 한글 표시 확인을 `Dialog`에서 같이 씁니다. `view`는 `summary.json`을 `bom-diff`, 보안 데이터와 같은 JSON 파서로 읽습니다(전용 파서 154줄 삭제).
+
+### Tested
+- `sh tests/run.sh`에 사례 1개를 더했습니다(모두 234개): `bom-diff` CSV의 BOM, 수식 앞의 `'`, CRLF. v0.6.37에서는 실패합니다.
+- `python3 tests/input_safety.py`에 Tomcat `server.xml`과 앱 `web.xml`의 외부 엔티티, XInclude, 엔티티 폭탄(64,000개 한도에서 멈춤) 검사를 더했습니다.
+
 ## v0.6.37 (2026-12-15)
 
 서버 설정 분석(wcs)의 표를 콘솔 창 너비(120자)에 맞춘 버전입니다. 앱 분석 방식, 결과 파일(`findings.csv`, `summary.json`, `summary.pdf`), 종료 코드는 v0.6.36과 같습니다. wcs 출력은 콘솔 표의 모양과 Tomcat Connector 표가 둘로 나뉜 것 말고는 같습니다. 내장 보안 데이터는 다시 받았고, endoflife.date와 Retire.js 데이터는 기준일만 바뀌고 내용은 v0.6.36과 같습니다.

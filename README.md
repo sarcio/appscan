@@ -1,6 +1,6 @@
 # appscan
 
-Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.37)
+Java 웹 애플리케이션 이식성 분석기와 WAS 설정 분석기 (v0.6.38)
 
 `appscan.jar` 하나로 두 가지를 합니다. 실행에는 이 파일 하나만 있으면 됩니다.
 
@@ -162,7 +162,7 @@ java -jar appscan.jar view data/1764600000000_shop --print  # 첫 화면만 출�
 ```
 
 ```
-shop  (appscan 0.6.37, 2026-12-15 10:12)
+shop  (appscan 0.6.38, 2026-12-15 17:20)
 Analysis: Complete
 Target  : Tomcat 10.1, Java 17 - Blocked (2)
 Review  : 25 finding(s)   new 3, remaining 22, resolved 0, unverified 0
@@ -717,7 +717,7 @@ java -jar appscan.jar -f /u01/apps/shop.war --jsdb jsrepository.json
 | `removed`, `added` | 이전에만 있거나 현재에만 있는 파일 |
 | `path changed` | 버전과 내용은 같고 경로만 다름(폴더를 옮김) |
 
-같은 경로의 파일을 먼저 짝지은 뒤, 남은 것은 같은 라이브러리(Maven 좌표, 없으면 이름)끼리 하나씩 짝짓습니다. `-o`를 주면 `change, library, old_path, old_version, old_sha256, new_path, new_version, new_sha256` 열의 CSV도 씁니다. 여러 라이브러리를 합친 jar 안의 라이브러리는 그 jar 파일의 일부로 보고 jar 단위로 비교합니다. 종료 코드는 `0` 비교를 마침(변경이 있어도 0), `1` 파일 없음, `2` 옵션 오류나 appscan이 쓴 `bom.cdx.json`이 아님, `4` CSV 작성 실패입니다.
+같은 경로의 파일을 먼저 짝지은 뒤, 남은 것은 같은 라이브러리(Maven 좌표, 없으면 이름)끼리 하나씩 짝짓습니다. `-o`를 주면 `change, library, old_path, old_version, old_sha256, new_path, new_version, new_sha256` 열의 CSV도 씁니다(`findings.csv`와 같은 형식: UTF-8 BOM, CRLF, `=`나 `+`로 시작하는 값은 앞에 `'`를 붙여 스프레드시트가 수식으로 실행하지 않게 함). 여러 라이브러리를 합친 jar 안의 라이브러리는 그 jar 파일의 일부로 보고 jar 단위로 비교합니다. 종료 코드는 `0` 비교를 마침(변경이 있어도 0), `1` 파일 없음, `2` 옵션 오류나 appscan이 쓴 `bom.cdx.json`이 아님, `4` CSV 작성 실패입니다.
 
 ##### Tomcat 배포 가능 여부
 
